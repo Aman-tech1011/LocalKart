@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "vitest run --environment jsdom",
+    "test": "vitest run --environment jsdom --exclude \"e2e/**\"",
+    "test:e2e": "playwright test --config=playwright.config.cjs",
+    "test:all": "npm run test && npm run test:e2e",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -15,6 +17,7 @@
     "react-router-dom": "^7.18.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "jsdom": "^25.0.1",
     "vite": "^6.4.0",
     "vitest": "^5.0.5"
