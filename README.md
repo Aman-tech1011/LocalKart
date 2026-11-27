@@ -198,13 +198,6 @@ For a production build locally: build the frontend with `npm run build` and star
 
 ---
 
-## 👥 Contributors
-
-- **Shivam Rajput** ([@shivamcodes89](https://github.com/shivamcodes89)) — main contributor (cookie sessions, CSRF, demo listings, theme/nav refresh, security hardening)
-- **Rishabh Sharma** ([@r1shabhsharma05](https://github.com/r1shabhsharma05)) — Atlas + deployment
-
----
-
 <div align="center">
 
 **Built for students, by students. 🎓**
