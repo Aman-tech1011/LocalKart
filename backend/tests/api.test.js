@@ -13,6 +13,9 @@ process.env.JWT_SECRET = 'test-secret-that-is-at-least-32-bytes-long!';
 process.env.BREVO_API_KEY = 'test-brevo-key';
 process.env.BREVO_FROM = 'test@localkart.test';
 process.env.NODE_ENV = 'test';
+// Live parity: Render sets CAMPUS_NAME=GLA, so listings store college "GLA"
+// while signup accepts "GLA University". Messaging must accept both.
+process.env.CAMPUS_NAME = 'GLA';
 
 let mongo;
 let mongoDbPath;
@@ -224,6 +227,38 @@ describe('messages', () => {
   it('requires login to list messages', async () => {
     const res = await request(app).get('/api/messages');
     expect(res.status).toBe(401);
+  });
+
+  it('allows a buyer whose college is a longer variation of the campus name', async () => {
+    // Regression: signup accepts "GLA University" but listings store
+    // college "GLA" (CAMPUS_NAME). Strict equality in sendMessage
+    // rejected this with 403 "Messaging is limited to your campus marketplace".
+    const sellerCtx = await agentFor();
+    await registerAndVerify(sellerCtx.agent, sellerCtx.csrfToken, 'msgseller@localkart.test');
+    const [productId] = await seedProducts(sellerCtx.agent, sellerCtx.csrfToken, sellerCtx, 1);
+    const listing = await request(app).get(`/api/products/${productId}`);
+    expect(listing.body.college).toBe('GLA');
+    const buyerCtx = await agentFor();
+    await registerAndVerify(buyerCtx.agent, buyerCtx.csrfToken, 'msgbuyer@localkart.test');
+    const res = await buyerCtx.agent.post('/api/messages')
+      .set('X-CSRF-Token', buyerCtx.csrfToken)
+      .send({ receiver: listing.body.seller._id, product: productId, content: 'Hi, is this still available?' });
+    expect(res.status).toBe(201);
+  });
+
+  it('still blocks a buyer from a genuinely different campus', async () => {
+    const sellerCtx = await agentFor();
+    await registerAndVerify(sellerCtx.agent, sellerCtx.csrfToken, 'msgseller2@localkart.test');
+    const [productId] = await seedProducts(sellerCtx.agent, sellerCtx.csrfToken, sellerCtx, 1);
+    const listing = await request(app).get(`/api/products/${productId}`);
+    const buyerCtx = await agentFor();
+    await registerAndVerify(buyerCtx.agent, buyerCtx.csrfToken, 'outsider@localkart.test');
+    await mongoose.model('User').updateOne({ email: 'outsider@localkart.test' }, { college: 'ABC Institute' });
+    const res = await buyerCtx.agent.post('/api/messages')
+      .set('X-CSRF-Token', buyerCtx.csrfToken)
+      .send({ receiver: listing.body.seller._id, product: productId, content: 'Hi from another campus' });
+    expect(res.status).toBe(403);
+    expect(res.body.message).toBe('Messaging is limited to your campus marketplace');
   });
 });
 

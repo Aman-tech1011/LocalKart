@@ -2,6 +2,8 @@ const Message = require('../models/Message');
 const Product = require('../models/Product');
 const mongoose = require('mongoose');
 
+const { sameCampus } = require('../utils/campus');
+
 const sendMessage = async (req, res) => {
   try {
     const { receiver, product, content } = req.body;
@@ -23,11 +25,7 @@ const sendMessage = async (req, res) => {
       return res.status(400).json({ message: 'You cannot message yourself' });
     }
 
-    const userCampus = req.user.college?.trim().toLowerCase();
-    const listingCampus = listing.college?.trim().toLowerCase();
-    const sameCampus = !process.env.CAMPUS_NAME ||
-      listingCampus === process.env.CAMPUS_NAME.trim().toLowerCase();
-    if (!userCampus || !listingCampus || !sameCampus || listingCampus !== userCampus) {
+    if (!sameCampus(req.user.college, listing.college)) {
       return res.status(403).json({ message: 'Messaging is limited to your campus marketplace' });
     }
 
