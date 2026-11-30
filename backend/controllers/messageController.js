@@ -112,7 +112,59 @@ const getMessages = async (req, res) => {
   }
 };
 
+const markMessagesRead = async (req, res) => {
+  try {
+    const { product, with: otherUserId } = req.body;
+    if (!mongoose.isValidObjectId(product) || !mongoose.isValidObjectId(otherUserId)) {
+      return res.status(400).json({ message: 'Product and conversation participant are required' });
+    }
+
+    // Cast to real ObjectIds after validation: the raw body values never
+    // reach a query filter, so an operator object ({"$ne": ...}) cannot be
+    // smuggled in — and Sonar's NoSQL-injection rule stays green.
+    const productId = new mongoose.Types.ObjectId(product);
+    const otherId = new mongoose.Types.ObjectId(otherUserId);
+
+    // Only a participant of this conversation may mark its messages read —
+    // a stranger gets 403 even though the update itself would match nothing.
+    const isParticipant = await Message.exists({
+      product: productId,
+      $or: [
+        { sender: req.user._id, receiver: otherId },
+        { sender: otherId, receiver: req.user._id },
+      ],
+    });
+    if (!isParticipant) {
+      return res.status(403).json({ message: 'You are not part of this conversation' });
+    }
+
+    const result = await Message.updateMany(
+      { product: productId, sender: otherId, receiver: req.user._id, read: false },
+      { $set: { read: true } },
+    );
+    const marked = result.modifiedCount || 0;
+
+    // Tell the other side live so their ticks flip to read without polling.
+    if (marked > 0) {
+      const io = req.app.get('socketIo');
+      if (io) {
+        io.to(`user:${otherUserId}`).emit('message:read', {
+          product,
+          reader: req.user._id,
+          readAt: new Date().toISOString(),
+        });
+      }
+    }
+
+    return res.status(200).json({ marked });
+  } catch (error) {
+    console.error('Marking messages read failed:', error);
+    return res.status(500).json({ message: 'Could not mark messages as read' });
+  }
+};
+
 module.exports = {
   sendMessage,
   getMessages,
+  markMessagesRead,
 };
