@@ -173,6 +173,19 @@ p95 12.55 ms, 0 failures; local sockets 20/20 connected (p95 138 ms),
 the 2000 ms target with 0 failures, so the free tier saturates on
 latency, not errors. 100–500 VUs were not attempted live.
 
+## ⚡ Lighthouse
+
+Measured 2026-11-30 with Lighthouse 13.6.0 (Chrome 159, mobile
+emulation). Live site (https://localkart-jet.vercel.app, pre-fix):
+Performance **61 / 84 / 68** across three runs, Accessibility 94,
+Best Practices 96, SEO 83 — the spread is LCP (2.9–7.3 s), driven by
+backend/proxy latency, not the code. After this change, the local
+production build scores Performance **93 / 98**, Accessibility 100,
+Best Practices 96, SEO 100 (LCP 0.8 s). The live number must be
+re-measured after this PR merges and the Vercel deploy picks it up —
+it is not claimed here. Full method, per-run numbers, and what was
+(and was not) fixed: `docs/LIGHTHOUSE_LIVE_2026-11-30.md`.
+
 ## 🌍 Production Deployment
 
 ### Backend — Render
