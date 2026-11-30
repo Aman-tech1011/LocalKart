@@ -186,6 +186,38 @@ re-measured after this PR merges and the Vercel deploy picks it up —
 it is not claimed here. Full method, per-run numbers, and what was
 (and was not) fixed: `docs/LIGHTHOUSE_LIVE_2026-11-30.md`.
 
+## 📡 Monitoring
+
+Sentry reports unhandled errors from both sides, env-gated: with no DSN
+set, Sentry never initialises and the app behaves exactly as today.
+
+- Backend (`backend/utils/sentry.js`, `@sentry/node`): initialised in
+  `server.js` when `SENTRY_DSN` is set; the Express error handler
+  forwards 500s to Sentry (4xx client errors are not reported).
+  Performance tracing is off by default
+  (`SENTRY_TRACES_SAMPLE_RATE=0`).
+- Frontend (`frontend/src/sentry.js`, `@sentry/react`): initialised in
+  `main.jsx` when `VITE_SENTRY_DSN` is set (Vercel build-time env var);
+  tracing off. No error boundary was added — Sentry's global handlers
+  capture unhandled errors and rejected promises.
+
+Env vars: `SENTRY_DSN` (Render, backend), `VITE_SENTRY_DSN` (Vercel,
+frontend), optional `SENTRY_TRACES_SAMPLE_RATE`. DSNs live only in the
+Sentry project settings for `localkart-backend` / `localkart-frontend`
+(https://localkart.sentry.io) — never commit a real one. A live event
+has not been verified yet: that needs the real DSN set on Render/Vercel
+after this PR merges.
+
+### UptimeRobot (not created yet)
+
+| Monitor | URL | Check | Interval |
+|---|---|---|---|
+| LocalKart frontend | https://localkart-jet.vercel.app | HTTP 200 | 5 min |
+| LocalKart backend | https://localkart-backend-cyz6.onrender.com/api/health | HTTP 200 + keyword `"status":"ok"` | 5 min |
+
+Creating these monitors is a separate browser step in Rishabh's
+UptimeRobot account — this PR only records the spec.
+
 ## 🌍 Production Deployment
 
 ### Backend — Render
