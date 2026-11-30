@@ -25,23 +25,7 @@
 | 🗄️ **Database** | MongoDB Atlas — FREE M0 cluster `localkart` (AWS ap-south-1, Mumbai) |
 | 💻 **Repository** | [r1shabhsharma05/LocalKart](https://github.com/r1shabhsharma05/LocalKart) |
 
-> **Note:** The backend runs on Render's Free plan — the first request after ~15 minutes of inactivity can take ~50 seconds while the service wakes up. The frontend shows a "Waking up the backend" state with skeleton cards instead of "0 items" while it waits. Check the backend directly: [`GET /api/health`](https://localkart-backend-cyz6.onrender.com/api/health) → `{"status":"ok"}`.
-
----
-
-## ✅ Tests & CI
-
-Every push runs GitHub Actions (`.github/workflows/ci.yml`): backend tests, frontend tests + build. A failing test fails the build. The Playwright smoke test is not in CI — it runs locally against the live site (the Render free cold start makes it flaky in CI).
-
-```bash
-npm --prefix backend test    # 20 tests: auth (signup, OTP verify, login, wrong-OTP lockout, CSRF), products (create, list, filter, pagination, search, sell flow), messages, error handling
-npm --prefix frontend test   # 16 tests: homepage rails/filtering, image crop, loading state
-npx --prefix frontend playwright test   # public flow on the live site: listings load → search → open a listing; plus a 390px no-overflow check
-```
-
-Measured 2026-11-17: **20 backend + 16 frontend tests passing, E2E 2/2 green locally.** CI (`.github/workflows/ci.yml`) landed 2026-11-17 in the follow-up to the flagship pass — green on the merge run ([Actions run 44120418826](https://github.com/r1shabhsharma05/LocalKart/actions/runs/44120418826), backend + frontend both passing). API docs: [`API.md`](API.md). No Redis, no TypeScript, no payments — none of those are in this repo, and none are claimed.
-
-Lighthouse on the homepage (local production build, 1 seeded listing, 2026-11-17): **Performance 83, Accessibility 100, Best Practices 96, SEO 92** (before fixes: 82 / 94 / 92 / 83 — the fixes were a meta description, footer heading order, hero contrast, and unblocking Google Fonts in the CSP). A live-site Lighthouse run is still owed — it needs a machine with direct browser internet access.
+> **Note:** The backend runs on Render's Free plan — the first request after ~15 minutes of inactivity can take ~50 seconds while the service wakes up. The frontend loads instantly on Vercel.
 
 ---
 
@@ -73,9 +57,9 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 - **Production cookies** — marked `Secure` over HTTPS; configure `FRONTEND_URL` for separate frontend origins
 
 ### 💬 Buying & Selling
-- **List an item** — up to 5 photos per listing (Cloudinary is the production path when `CLOUDINARY_*` is set — every live photo is a `res.cloudinary.com` URL; local `/uploads` is the fallback when Cloudinary is not configured)
+- **List an item** — up to 5 photos per listing (stored locally in `/uploads`, or Cloudinary for hosted images)
 - **Manage listings** — toggle live/sold state from the dashboard
-- **Buyer–seller chat** — buyers sign in to message the student seller; new messages arrive instantly over Socket.io (same JWT-cookie session as REST, no unauthenticated sockets) while the chat is open; the old 5s poll is only the fallback if the socket drops. Opening a chat marks the other side's messages read, and the sender's ticks flip from ✓ sent to ✓✓ read live over the socket. The navbar shows an unread-message badge on Messages (with a dot on the profile avatar), fed by `GET /api/messages/unread-count` and updated live over the socket. A chat opens on the newest 50 messages; older ones load with "Load older messages" (`GET /api/messages?before=<message-id>`, `X-Has-More` header, default limit 50, max 100) without moving the scroll position. Photos can be shared in chat: the attach button uploads one JPG/PNG/WEBP photo (5 MB max) to `POST /api/messages/upload` — same multer + magic-byte rules as listing photos, Cloudinary first with a local `/uploads` fallback — and the message then carries only the URL the server returned (a raw user-supplied image URL is rejected); the photo renders as a thumbnail in the bubble, click opens it full-size. If the receiver is offline, the first unread message in a conversation also triggers one Brevo email alert (sender name, listing title, a short snippet, and a link to the chat); later unread messages in the same conversation send nothing, and a Brevo failure never blocks the message send.
+- **Buyer–seller chat** — buyers sign in to message the student seller; new messages arrive instantly over Socket.io (same JWT-cookie session as REST, no unauthenticated sockets) while the chat is open; the old 5s poll is only the fallback if the socket drops
 - **Sale flow** — buyer sends an "I bought this item" request → seller confirms from their dashboard → LocalKart marks it sold and notifies the buyer in chat
 - **Safe handover** — agree on payment and a safe campus handover directly; LocalKart does not process online payments or provide delivery
 
@@ -94,10 +78,10 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 | **Database** | MongoDB (Mongoose 8) — Atlas M0, AWS ap-south-1 |
 | **Auth** | JWT + signed HttpOnly cookie sessions + CSRF |
 | **Uploads** | multer (local `/uploads`) + Cloudinary (optional) |
-| **Email** | Brevo HTTP API (OTP codes; Render blocks outbound SMTP) |
+| **Email** | nodemailer SMTP (Gmail app password) |
 | **AI (optional)** | Google Gemini |
 | **Deploy — Frontend** | Vercel (Hobby) |
-| **Deploy — Backend** | Render (Free, Node, single instance) |
+| **Deploy — Backend** | Render (Free, Node, Singapore) |
 
 ---
 
@@ -147,7 +131,8 @@ Set these in `backend/.env`:
 |---|---|
 | `MONGO_URI` | MongoDB Atlas SRV string (or local MongoDB URI) |
 | `JWT_SECRET` | Cryptographically random secret, at least 32 bytes |
-| `BREVO_API_KEY` / `BREVO_FROM` | Brevo HTTP API for verification codes (sender must be verified in Brevo) |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASSWORD` | SMTP for verification codes (Gmail → use an **app password**, not your account password) |
+| `EMAIL_FROM` | Sender address for verification emails |
 | `FRONTEND_URL` | Exact frontend origin (comma-separated origins supported) |
 | `CAMPUS_NAME` | Enforce one university for all visitors (optional — when omitted, students are scoped by the college name given at registration; public browsing is not locked to one campus) |
 | `DEMO_SEED_PASSWORD` | Password for the 10 demo sellers |
@@ -180,19 +165,19 @@ Seeds **120 sample listings** (10 per category) and **10 demo sellers**. Demo lo
 | Setting | Value |
 |---|---|
 | Service | Web Service, Node, Free plan |
-| Region | Render dashboard (not recorded in this repo — the "Singapore" value previously here was unverified) |
-| Repo / Branch | `r1shabhsharma05/LocalKart` — `main` |
+| Region | Singapore |
+| Repo / Branch | `r1shabhsharma05/LocalKart` — `feat/atlas-connect-run` |
 | Root Directory | `backend` |
 | Build Command | `npm install` |
 | Start Command | `node server.js` |
-| Env vars | All of `backend/.env` (MONGO_URI, JWT_SECRET, BREVO_*, CLOUDINARY_*, GEMINI_*, DEMO_SEED_PASSWORD) with `NODE_ENV=production` and `FRONTEND_URL=https://localkart-jet.vercel.app` |
+| Env vars | All of `backend/.env` (MONGO_URI, JWT_SECRET, SMTP_*, CLOUDINARY_*, GEMINI_*, DEMO_SEED_PASSWORD) with `NODE_ENV=production` and `FRONTEND_URL=https://localkart-jet.vercel.app` |
 
 ### Frontend — Vercel
 
 | Setting | Value |
 |---|---|
 | Project | `localkart` (Hobby) |
-| Repo / Branch | `r1shabhsharma05/LocalKart` — `main` (promoted to Production) |
+| Repo / Branch | `r1shabhsharma05/LocalKart` — `feat/atlas-connect-run` (promoted to Production) |
 | Root Directory | `frontend` |
 | Framework | Vite — Build `npm run build`, Output `dist` |
 | Env var | `VITE_API_URL=https://localkart-backend-cyz6.onrender.com/api` |
@@ -206,30 +191,10 @@ For a production build locally: build the frontend with `npm run build` and star
 ## 🛡️ Security Notes
 
 - Never commit `backend/.env` — it is gitignored. Use `backend/.env.example` as the template.
-- Rotate `JWT_SECRET` and Brevo credentials if they are ever exposed.
+- Rotate `JWT_SECRET` and SMTP credentials if they are ever exposed.
 - The default rate-limit store is process-local — use a shared store when deploying multiple backend instances.
 - Configure Express to trust only your actual reverse proxy if deploying behind one.
 - Keep the frontend and API on the same site in production, serve over HTTPS, and set `FRONTEND_URL` for separate frontend origins.
-
----
-
-## 👥 Contributors
-
-- **Shivam Rajput** ([@shivamcodes89](https://github.com/shivamcodes89)) — main contributor (cookie sessions, CSRF, demo listings, theme/nav refresh, security hardening)
-- **Rishabh Sharma** ([@r1shabhsharma05](https://github.com/r1shabhsharma05)) — Atlas + deployment
-
-## 🧑‍💻 What I built (Rishabh Sharma)
-
-From `git log` (39 of 57 commits are Rishabh's; Shivam 16, Aman 2). This is the part Rishabh can defend in an interview — the rest is Shivam's or Aman's work, not his:
-
-- **MongoDB Atlas + deployment** — Atlas M0 connection (`feat/atlas-connect-run`, PRs #2/#3), Render + Vercel production setup, SPA fallback rewrites so direct routes load on Vercel.
-- **Email delivery** — moved OTP mail from Gmail SMTP (Render blocks outbound SMTP) to Resend, then to the Brevo HTTP API when Resend's testing mode 403'd every non-owner recipient.
-- **Cross-origin auth fixes** — `SameSite=None` production cookies so CSRF + session work Vercel → Render; raised the email-code IP rate limit 5 → 20/hour (campus NAT shares one IP; the per-email 5/hour cap is the real anti-spam control).
-- **Login/signup UI** — neon-lamp auth pages + V4 cube OTP screen, show/hide password toggles, OTP text wrapping fixes.
-- **Listing photos** — adjust/crop product photos to the card frame before listing.
-- **Flagship pass (2026-11-17)** — backend API tests (20), product pagination + search, shared error handler, CI, waking-up loading state, `API.md`, this section.
-
-Live real listings (measured 2026-11-17 via `/api/products`): **8 real listings across 4 categories** (Books, Laptops, Clothes, Electronics), all `isDemo: false`, all with Cloudinary photos. More real listings need GLA sellers to list them — that is a people step, not a code step.
 
 ---
 
