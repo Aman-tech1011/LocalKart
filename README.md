@@ -25,7 +25,7 @@
 | 🗄️ **Database** | MongoDB Atlas — FREE M0 cluster `localkart` (AWS ap-south-1, Mumbai) |
 | 💻 **Repository** | [r1shabhsharma05/LocalKart](https://github.com/r1shabhsharma05/LocalKart) |
 
-> **Note:** The backend runs on Render's Free plan — the first request after ~15 minutes of inactivity can take ~50 seconds while the service wakes up. The frontend loads instantly on Vercel.
+> **Note:** The backend runs on Render's Free plan, which sleeps after ~15 minutes of inactivity (~50 s cold start on the first request after waking). A scheduled workflow (`.github/workflows/keepalive.yml`) pings `GET /api/health` every 10 minutes to keep it warm — it never runs on pull requests, so it can't block a merge, and a failed ping never fails the run. It does not guarantee zero cold starts: the first request after a fresh deploy, or after a missed ping, can still be slow. The frontend loads instantly on Vercel.
 
 ---
 
