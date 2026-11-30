@@ -3,6 +3,9 @@ const Product = require('../models/Product');
 const Message = require('../models/Message');
 const { cloudinary, hasCloudinaryConfig } = require('../config/cloudinary');
 const { sameCampus } = require('../utils/campus');
+const {
+  getCachedListings, setCachedListings, invalidateListingsCache, isRedisConfigured,
+} = require('../utils/redis');
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const demoTitlePattern = /^LocalKart Demo \d+:/i;
@@ -120,6 +123,8 @@ const createProduct = async (req, res) => {
       college: process.env.CAMPUS_NAME?.trim() || req.user.college,
     });
 
+    await invalidateListingsCache();
+
     res.status(201).json({
       message: 'Product created successfully',
       product: await product.populate('seller', 'name college'),
@@ -161,6 +166,15 @@ const getProducts = async (req, res) => {
       filter.$or = [{ title: term }, { description: term }, { category: term }];
     }
 
+    const cacheQuery = {
+      category, minPrice, maxPrice, search, status: filter.status, college: campusName,
+    };
+    const cached = await getCachedListings(cacheQuery);
+    if (cached.hit) {
+      res.set('X-Cache', 'HIT');
+      return res.status(200).json(cached.value);
+    }
+
     const replacedDemoIds = await getReplacedDemoIds(campusName);
     if (replacedDemoIds.length) filter._id = { $nin: replacedDemoIds };
 
@@ -168,7 +182,11 @@ const getProducts = async (req, res) => {
       .populate('seller', 'name college')
       .sort({ createdAt: -1 });
 
+    // The header is set before sending so the hit rate is measurable
+    // from access logs; the cache write runs after the response is out.
+    res.set('X-Cache', isRedisConfigured() ? 'MISS' : 'BYPASS');
     res.status(200).json(products);
+    await setCachedListings(cacheQuery, products);
   } catch (error) {
     console.error('Product fetch failed:', error);
     res.status(500).json({ message: 'Error fetching products' });
@@ -225,6 +243,8 @@ const updateProduct = async (req, res) => {
       runValidators: true,
     }).populate('seller', 'name college');
 
+    await invalidateListingsCache();
+
     res.status(200).json({ message: 'Product updated successfully', product: updatedProduct });
   } catch (error) {
     const clientError = ['ValidationError', 'CastError'].includes(error.name);
@@ -266,6 +286,8 @@ const requestPurchase = async (req, res) => {
       { new: true }
     );
     if (!requestedListing) return res.status(409).json({ message: 'A purchase request is already pending or this item is no longer available' });
+
+    await invalidateListingsCache();
 
     try {
       await Message.create({
@@ -315,6 +337,8 @@ const confirmSale = async (req, res) => {
     );
     if (!soldListing) return res.status(409).json({ message: 'The pending purchase request has changed. Refresh your listings.' });
 
+    await invalidateListingsCache();
+
     try {
       await Message.create({
         sender: req.user._id,
@@ -351,6 +375,7 @@ const deleteProduct = async (req, res) => {
     }
 
     await product.deleteOne();
+    await invalidateListingsCache();
     res.status(200).json({ message: 'Product deleted successfully' });
   } catch (error) {
     res.status(error.name === 'CastError' ? 400 : 500).json({

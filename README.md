@@ -52,7 +52,7 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 - **Strong passwords** — at least 10 characters, must include an uppercase letter, a number, and one of `@`, `,`, `.`, or `/`
 - **Cookie sessions** — login uses signed HttpOnly cookies; the session JWT is never stored in `localStorage`
 - **CSRF protection** — every mutating API request requires a CSRF token
-- **Rate limits** — auth endpoints have IP-based rate limits (default store is process-local; use a shared store for multi-instance deploys)
+- **Rate limits** — auth endpoints have IP-based rate limits (process-local store). The per-user chat limit (30 messages/min) and the homepage listings cache (60s TTL, `X-Cache: HIT/MISS` header, invalidated on listing create/update/purchase/sale/delete) use Upstash Redis when `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` are set, so the cap holds across Render instances; without them the limiter stays process-local and listings are never cached
 - **Password reset** — reset from the login page using an email code
 - **Production cookies** — marked `Secure` over HTTPS; configure `FRONTEND_URL` for separate frontend origins
 
@@ -76,6 +76,7 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 | **Frontend** | React 18 + Vite 6.4.5 |
 | **Backend** | Node.js + Express |
 | **Database** | MongoDB (Mongoose 8) — Atlas M0, AWS ap-south-1 |
+| **Cache / Rate limits** | Upstash Redis (REST, optional — free tier) |
 | **Auth** | JWT + signed HttpOnly cookie sessions + CSRF |
 | **Uploads** | multer (local `/uploads`) + Cloudinary (optional) |
 | **Email** | nodemailer SMTP (Gmail app password) |
