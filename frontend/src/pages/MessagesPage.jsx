@@ -16,6 +16,12 @@ export default function MessagesPage() {
   const [loading, setLoading] = useState(true);
   const [productLoading, setProductLoading] = useState(Boolean(productId));
   const [sending, setSending] = useState(false);
+  // Block / report: the other side of this chat, and whether I blocked them.
+  const [blockedByMe, setBlockedByMe] = useState(false);
+  const [blockBusy, setBlockBusy] = useState(false);
+  const [reportReason, setReportReason] = useState('spam');
+  const [reportSent, setReportSent] = useState(false);
+  const [reportBusy, setReportBusy] = useState(false);
   // Photo share: one image per message, uploaded first, then sent as a
   // URL the server produced (never a raw user-supplied link).
   const [imageFile, setImageFile] = useState(null);
@@ -192,6 +198,56 @@ export default function MessagesPage() {
     return getId(first.sender) === currentUserId ? getId(first.receiver) : getId(first.sender);
   }, [otherUserId, messages, currentUserId]);
 
+  // Block state for this chat: the server keeps the list, so a reload
+  // still shows the right button.
+  useEffect(() => {
+    if (!productId || !otherId) return undefined;
+    let isCurrent = true;
+    api.get('/messages/blocked')
+      .then((response) => { if (isCurrent) setBlockedByMe((response.data.blocked || []).includes(otherId)); })
+      .catch(() => {});
+    return () => { isCurrent = false; };
+  }, [productId, otherId]);
+
+  const handleBlock = async () => {
+    setBlockBusy(true);
+    setError('');
+    try {
+      await api.post('/messages/block', { userId: otherId });
+      setBlockedByMe(true);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not block this user.');
+    } finally {
+      setBlockBusy(false);
+    }
+  };
+
+  const handleUnblock = async () => {
+    setBlockBusy(true);
+    setError('');
+    try {
+      await api.post('/messages/unblock', { userId: otherId });
+      setBlockedByMe(false);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not unblock this user.');
+    } finally {
+      setBlockBusy(false);
+    }
+  };
+
+  const handleReport = async () => {
+    setReportBusy(true);
+    setError('');
+    try {
+      await api.post('/messages/report', { userId: otherId, reason: reportReason, product: productId });
+      setReportSent(true);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not send this report.');
+    } finally {
+      setReportBusy(false);
+    }
+  };
+
   // Read receipts: whenever unread messages from the other side are
   // on screen, mark them read. The key guard stops repeat calls for the
   // same unread set; a new incoming message changes the key.
@@ -314,6 +370,22 @@ export default function MessagesPage() {
           <h1>{product?.title || 'Listing conversation'}</h1>
         </div>
         {product && <Link className="btn btn-light" to={`/product/${productId}`}>View item · ₹{Number(product.price || 0).toLocaleString('en-IN')}</Link>}
+        {otherId && (
+          <div className="chat-safety">
+            <button className="btn btn-light" type="button" onClick={blockedByMe ? handleUnblock : handleBlock} disabled={blockBusy}>
+              {blockedByMe ? 'Unblock' : 'Block'}
+            </button>
+            <select aria-label="Report reason" value={reportReason} onChange={(event) => setReportReason(event.target.value)} disabled={reportBusy || reportSent}>
+              <option value="spam">Spam</option>
+              <option value="abusive">Abusive</option>
+              <option value="scam">Scam</option>
+              <option value="other">Other</option>
+            </select>
+            <button className="btn btn-light" type="button" onClick={handleReport} disabled={reportBusy || reportSent}>
+              {reportSent ? 'Reported' : 'Report'}
+            </button>
+          </div>
+        )}
       </div>
 
       {error && <p className="form-message error-message">{error}</p>}
@@ -349,7 +421,9 @@ export default function MessagesPage() {
           {!messages.length && <p className="chat-empty">Say hello and ask the seller about this item or a campus meetup.</p>}
         </div>
 
-        {product && product.status === 'active' && canReply ? (
+        {blockedByMe ? (
+          <p className="sold-notice chat-sold">You blocked this user. Unblock them to message again.</p>
+        ) : product && product.status === 'active' && canReply ? (
           <form className="chat-compose" onSubmit={handleSubmit}>
             <input
               ref={imageInputRef}

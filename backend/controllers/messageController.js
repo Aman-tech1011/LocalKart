@@ -1,5 +1,6 @@
 const Message = require('../models/Message');
 const Product = require('../models/Product');
+const Report = require('../models/Report');
 const User = require('../models/User');
 const mongoose = require('mongoose');
 
@@ -135,6 +136,19 @@ const sendMessage = async (req, res) => {
       return res.status(400).json({ message: 'This listing is not available for new inquiries' });
     }
 
+    // Blocked either way: if the receiver blocked the sender, or the
+    // sender blocked the receiver, no new message goes through. The
+    // message is deliberately neutral — it never says who blocked whom.
+    const blocked = await User.exists({
+      $or: [
+        { _id: req.user._id, blockedUsers: new mongoose.Types.ObjectId(receiver) },
+        { _id: new mongoose.Types.ObjectId(receiver), blockedUsers: req.user._id },
+      ],
+    });
+    if (blocked) {
+      return res.status(403).json({ message: "You can't message this user" });
+    }
+
     const messageRecord = await Message.create({
       sender: req.user._id,
       receiver,
@@ -254,6 +268,113 @@ const getMessages = async (req, res) => {
   }
 };
 
+// A prior conversation between the two users, either way — blocking
+// and reporting are for people you have actually messaged with, not
+// for strangers picked out of nowhere.
+const hasConversation = (userA, userB) => Message.exists({
+  $or: [
+    { sender: userA, receiver: userB },
+    { sender: userB, receiver: userA },
+  ],
+});
+
+const blockUser = async (req, res) => {
+  try {
+    const { userId } = req.body;
+    if (!mongoose.isValidObjectId(userId)) {
+      return res.status(400).json({ message: 'A valid user id is required' });
+    }
+    if (userId === req.user._id.toString()) {
+      return res.status(400).json({ message: 'You cannot block yourself' });
+    }
+    const otherId = new mongoose.Types.ObjectId(userId);
+    if (!(await hasConversation(req.user._id, otherId))) {
+      return res.status(403).json({ message: 'You can only block someone you have messaged with' });
+    }
+    // $addToSet makes blocking idempotent: blocking twice is still one block.
+    await User.updateOne({ _id: req.user._id }, { $addToSet: { blockedUsers: otherId } });
+    return res.status(200).json({ blocked: true, userId });
+  } catch (error) {
+    console.error('Blocking user failed:', error);
+    return res.status(500).json({ message: 'Could not block this user' });
+  }
+};
+
+const unblockUser = async (req, res) => {
+  try {
+    const { userId } = req.body;
+    if (!mongoose.isValidObjectId(userId)) {
+      return res.status(400).json({ message: 'A valid user id is required' });
+    }
+    await User.updateOne({ _id: req.user._id }, { $pull: { blockedUsers: new mongoose.Types.ObjectId(userId) } });
+    return res.status(200).json({ blocked: false, userId });
+  } catch (error) {
+    console.error('Unblocking user failed:', error);
+    return res.status(500).json({ message: 'Could not unblock this user' });
+  }
+};
+
+const getBlockedUsers = async (req, res) => {
+  try {
+    // Scoped by construction: only the logged-in user's own block list.
+    const me = await User.findById(req.user._id).select('blockedUsers');
+    return res.status(200).json({ blocked: (me?.blockedUsers || []).map((id) => id.toString()) });
+  } catch (error) {
+    console.error('Blocked list failed:', error);
+    return res.status(500).json({ message: 'Could not load blocked users' });
+  }
+};
+
+const REPORT_REASONS = ['spam', 'abusive', 'scam', 'other'];
+
+const reportUser = async (req, res) => {
+  try {
+    const { userId, reason, messageId, product } = req.body;
+    if (!mongoose.isValidObjectId(userId) || !REPORT_REASONS.includes(reason)) {
+      return res.status(400).json({ message: 'A valid user id and reason are required' });
+    }
+    if (userId === req.user._id.toString()) {
+      return res.status(400).json({ message: 'You cannot report yourself' });
+    }
+    const otherId = new mongoose.Types.ObjectId(userId);
+    if (!(await hasConversation(req.user._id, otherId))) {
+      return res.status(403).json({ message: 'You can only report someone you have messaged with' });
+    }
+    let messageObjectId;
+    if (messageId !== undefined) {
+      if (!mongoose.isValidObjectId(messageId)) {
+        return res.status(400).json({ message: 'Invalid message id' });
+      }
+      messageObjectId = new mongoose.Types.ObjectId(messageId);
+      // The cited message must belong to this reporter's own conversation —
+      // a random message id from someone else's chat cannot be attached.
+      const cited = await Message.exists({
+        _id: messageObjectId,
+        $or: [{ sender: req.user._id }, { receiver: req.user._id }],
+      });
+      if (!cited) return res.status(400).json({ message: 'Invalid message id' });
+    }
+    let productObjectId;
+    if (product !== undefined) {
+      if (!mongoose.isValidObjectId(product)) {
+        return res.status(400).json({ message: 'Invalid product id' });
+      }
+      productObjectId = new mongoose.Types.ObjectId(product);
+    }
+    const report = await Report.create({
+      reporter: req.user._id,
+      reportedUser: otherId,
+      reason,
+      messageId: messageObjectId,
+      product: productObjectId,
+    });
+    return res.status(201).json({ message: 'Report received', report: report._id });
+  } catch (error) {
+    console.error('Reporting user failed:', error);
+    return res.status(500).json({ message: 'Could not send this report' });
+  }
+};
+
 const markMessagesRead = async (req, res) => {
   try {
     const { product, with: otherUserId } = req.body;
@@ -320,6 +441,10 @@ const getUnreadCount = async (req, res) => {
 module.exports = {
   sendMessage,
   getMessages,
+  blockUser,
+  unblockUser,
+  getBlockedUsers,
+  reportUser,
   markMessagesRead,
   getUnreadCount,
   uploadChatImage,

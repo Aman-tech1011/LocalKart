@@ -39,6 +39,13 @@ const userSchema = new mongoose.Schema(
       default: 0,
       select: false,
     },
+    // Users this user has blocked: neither side can start a new message
+    // while a block stands either way. The conversation history stays
+    // visible; only new messages are refused.
+    blockedUsers: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+      default: [],
+    },
   },
   {
     timestamps: true,
