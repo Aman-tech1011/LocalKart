@@ -158,6 +158,20 @@ Seeds **120 sample listings** (10 per category) and **10 demo sellers**. Demo lo
 
 ---
 
+## 📊 Load testing
+
+k6 (REST) + a Node driver (Socket.io) live in `load-tests/` — see
+`load-tests/README.md` for commands, thresholds, and the method. No
+writes, no live accounts: authenticated runs use throwaway users in an
+in-memory MongoDB; live runs hit public read endpoints only.
+
+Latest measured (2026-11-30, k6 v0.57.0): local REST mix 25 VUs / 60 s —
+p95 12.55 ms, 0 failures; local sockets 20/20 connected (p95 138 ms),
+11/11 messages delivered (p95 87 ms). Live Render free tier (commit
+`ca46acf`): 10 VUs p95 881 ms, 0 failures; 50 VUs p95 2250 ms — breaches
+the 2000 ms target with 0 failures, so the free tier saturates on
+latency, not errors. 100–500 VUs were not attempted live.
+
 ## 🌍 Production Deployment
 
 ### Backend — Render
