@@ -12,6 +12,7 @@
     "seed:demo": "node scripts/seedDemoData.js"
   },
   "dependencies": {
+    "@sentry/node": "^11.21.0",
     "@upstash/redis": "^1.41.1",
     "axios": "^1.7.7",
     "bcryptjs": "^2.4.3",

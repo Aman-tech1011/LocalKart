@@ -1,6 +1,9 @@
 // Starts the app from app.js: DB first, then the frontend (Vite in dev,
 // static dist in production). Kept thin so tests can import app.js alone.
 require('dotenv').config();
+const { initSentry } = require('./utils/sentry');
+// Sentry is env-gated: with no SENTRY_DSN set this is a no-op.
+initSentry();
 const express = require('express');
 const http = require('http');
 const path = require('path');
