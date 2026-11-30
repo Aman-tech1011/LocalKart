@@ -85,6 +85,7 @@ export default function HomePage() {
       isFetching = true;
 
       try {
+        /** @type {import('axios').AxiosResponse<import('../types').ProductDTO[]>} */
         const res = await api.get('/products', {
           params: user?.college && !import.meta.env.VITE_CAMPUS_NAME ? { college: user.college } : undefined,
         });

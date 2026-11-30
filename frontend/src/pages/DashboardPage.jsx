@@ -16,6 +16,7 @@ export default function DashboardPage() {
 
   const loadDashboard = useCallback(async () => {
     try {
+      /** @type {[import('axios').AxiosResponse<import('../types').ProductDTO[]>, import('axios').AxiosResponse<import('../types').MessageDTO[]>]} */
       const [productResponse, messageResponse] = await Promise.all([
         api.get('/products/mine'),
         api.get('/messages'),

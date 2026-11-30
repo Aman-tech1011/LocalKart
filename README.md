@@ -218,6 +218,35 @@ after this PR merges.
 Creating these monitors is a separate browser step in Rishabh's
 UptimeRobot account — this PR only records the spec.
 
+## 🔷 TypeScript (tooling + contracts only — NOT a migration)
+
+**This repo is NOT "migrated to TypeScript".** The backend is plain
+JavaScript with no build step, and every frontend file is still `.jsx`.
+What Step 8a added is typecheck tooling plus typed API contracts:
+
+- `frontend/tsconfig.json` (`strict: true`, `allowJs: true`,
+  `checkJs: false` — JS files stay JS, zero renames) and a
+  `typecheck` script (`npm run typecheck` → `tsc --noEmit`).
+  It is deliberately NOT part of `npm run build`: `vite build` is
+  unchanged, so Vercel/Render behaviour is identical.
+- `frontend/src/types.ts`: DTOs for the API responses the frontend
+  consumes (products, messages, auth user, unread count, price
+  suggestion, …), each derived from the backend controllers and
+  Mongoose models — not guessed. Axios call sites reference them
+  through JSDoc annotations (editor hints only: `checkJs: false`
+  means `tsc` does not check `.jsx` files, so a drift between a DTO
+  and the live API is caught by the tests, not by the compiler).
+- `frontend/src/vite-env.d.ts` (`vite/client` types).
+
+`npm run typecheck` is advisory for now: it is not wired into the
+build and not yet enforced by CI. The enforcement piece — two
+workflows, `typecheck.yml` (`npm run typecheck`) and `test.yml`
+(backend tests + frontend tests + `vite build`) on push/PR — is
+created via the GitHub web UI on the branch, because the push API
+rejects workflow paths. Until those workflows exist, run
+`npm run typecheck` by hand before opening a PR that touches the
+frontend.
+
 ## 🌍 Production Deployment
 
 ### Backend — Render

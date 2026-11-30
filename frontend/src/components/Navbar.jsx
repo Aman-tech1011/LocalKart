@@ -21,6 +21,7 @@ export default function Navbar() {
   // profile menu opens — a failed count must never break the nav.
   const loadUnread = useCallback(async () => {
     try {
+      /** @type {import('axios').AxiosResponse<import('../types').UnreadCountResponse>} */
       const response = await api.get('/messages/unread-count');
       setUnread(response.data.unread || 0);
     } catch {

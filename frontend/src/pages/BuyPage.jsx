@@ -23,6 +23,7 @@ export default function BuyPage() {
       fetching = true;
 
       try {
+        /** @type {import('axios').AxiosResponse<import('../types').ProductDTO[]>} */
         const response = await api.get('/products', {
           params: user?.college && !import.meta.env.VITE_CAMPUS_NAME ? { college: user.college } : undefined,
         });

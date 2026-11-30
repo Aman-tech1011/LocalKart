@@ -23,6 +23,7 @@ export default function ForgotPasswordPage() {
     setMessage('');
 
     try {
+      /** @type {import('axios').AxiosResponse<import('../types').MessageResponse>} */
       const response = await api.post('/auth/forgot-password', { email });
       setStep('otp');
       setMessage(response.data.message);
@@ -39,6 +40,7 @@ export default function ForgotPasswordPage() {
     setMessage('');
 
     try {
+      /** @type {import('axios').AxiosResponse<import('../types').ResetOtpResponse>} */
       const response = await api.post('/auth/forgot-password/verify-otp', { email, code });
       setResetToken(response.data.resetToken);
       setStep('password');
@@ -60,6 +62,7 @@ export default function ForgotPasswordPage() {
     setIsSubmitting(true);
     setMessage('');
     try {
+      /** @type {import('axios').AxiosResponse<import('../types').MessageResponse>} */
       const response = await api.post('/auth/reset-password', {
         email,
         resetToken,
@@ -78,6 +81,7 @@ export default function ForgotPasswordPage() {
     setIsSubmitting(true);
     setMessage('');
     try {
+      /** @type {import('axios').AxiosResponse<import('../types').MessageResponse>} */
       const response = await api.post('/auth/forgot-password', { email });
       setMessage(response.data.message);
     } catch (error) {
