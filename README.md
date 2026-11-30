@@ -59,7 +59,7 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 ### 💬 Buying & Selling
 - **List an item** — up to 5 photos per listing (stored locally in `/uploads`, or Cloudinary for hosted images)
 - **Manage listings** — toggle live/sold state from the dashboard
-- **Buyer–seller chat** — buyers sign in to message the student seller; conversations update live while the chat is open
+- **Buyer–seller chat** — buyers sign in to message the student seller; conversations update live while the chat is open. The chat header has Block (turns to Unblock) and Report (spam / abusive / scam / other) — blocking stops new messages either way with a neutral error that never says who blocked whom, and reports are stored for later review (no admin review UI yet, no auto-ban).
 - **Sale flow** — buyer sends an "I bought this item" request → seller confirms from their dashboard → LocalKart marks it sold and notifies the buyer in chat
 - **Safe handover** — agree on payment and a safe campus handover directly; LocalKart does not process online payments or provide delivery
 
