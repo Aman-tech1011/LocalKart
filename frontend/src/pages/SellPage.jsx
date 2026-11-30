@@ -38,6 +38,7 @@ export default function SellPage() {
     setIsSuggestingPrice(true);
     setMessage('');
     try {
+      /** @type {import('axios').AxiosResponse<import('../types').PriceSuggestionResponse>} */
       const response = await api.post('/ai/suggest-price', {
         title: formData.title,
         category: formData.category,

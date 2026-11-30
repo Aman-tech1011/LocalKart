@@ -25,7 +25,7 @@ export default function ProductPage() {
     api.get(`/products/${productId}`, {
       params: user?.college && !import.meta.env.VITE_CAMPUS_NAME ? { college: user.college } : undefined,
     })
-      .then((response) => {
+      .then((/** @type {import('axios').AxiosResponse<import('../types').ProductDTO>} */ response) => {
         if (isCurrent) setProduct(response.data);
       })
       .catch((requestError) => {
@@ -50,7 +50,7 @@ export default function ProductPage() {
 
     let isCurrent = true;
     api.get('/messages', { params: { product: product._id } })
-      .then(({ data }) => {
+      .then((/** @type {{ data: import('../types').MessageDTO[] }} */ { data }) => {
         const hasBuyerConversation = data.some((message) => {
           const senderId = message.sender?._id || message.sender?.id;
           const receiverId = message.receiver?._id || message.receiver?.id;
@@ -80,6 +80,7 @@ export default function ProductPage() {
     setIsRequestingPurchase(true);
     setPurchaseError('');
     try {
+      /** @type {{ data: import('../types').ProductResponse }} */
       const { data } = await api.post(`/products/${product._id}/purchase`);
       setProduct((current) => ({ ...current, purchaseRequestedBy: user.id || user._id }));
       setPurchaseError('');

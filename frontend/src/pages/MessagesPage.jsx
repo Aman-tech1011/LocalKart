@@ -42,6 +42,7 @@ export default function MessagesPage() {
   const loadedKeyRef = useRef('');
   const loadMessages = useCallback(async () => {
     try {
+      /** @type {import('axios').AxiosResponse<import('../types').MessageDTO[]>} */
       const response = await api.get('/messages', {
         params: productId ? { product: productId, ...(otherUserId ? { with: otherUserId } : {}) } : undefined,
       });
@@ -74,6 +75,7 @@ export default function MessagesPage() {
     const prevTop = container?.scrollTop || 0;
     setLoadingOlder(true);
     try {
+      /** @type {import('axios').AxiosResponse<import('../types').MessageDTO[]>} */
       const response = await api.get('/messages', {
         params: { product: productId, ...(otherUserId ? { with: otherUserId } : {}), before: getId(messages[0]) },
       });
@@ -100,6 +102,7 @@ export default function MessagesPage() {
       setProduct(null);
       setProductLoading(true);
       try {
+        /** @type {import('axios').AxiosResponse<import('../types').ProductDTO>} */
         const response = await api.get(`/products/${productId}`, {
           params: user?.college && !import.meta.env.VITE_CAMPUS_NAME ? { college: user.college } : undefined,
         });
@@ -204,7 +207,7 @@ export default function MessagesPage() {
     if (!productId || !otherId) return undefined;
     let isCurrent = true;
     api.get('/messages/blocked')
-      .then((response) => { if (isCurrent) setBlockedByMe((response.data.blocked || []).includes(otherId)); })
+      .then((/** @type {import('axios').AxiosResponse<import('../types').BlockedListResponse>} */ response) => { if (isCurrent) setBlockedByMe((response.data.blocked || []).includes(otherId)); })
       .catch(() => {});
     return () => { isCurrent = false; };
   }, [productId, otherId]);
@@ -309,11 +312,13 @@ export default function MessagesPage() {
       if (imageFile) {
         const formData = new FormData();
         formData.append('image', imageFile);
+        /** @type {import('axios').AxiosResponse<import('../types').UploadResponse>} */
         const uploaded = await api.post('/messages/upload', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
         imageUrl = uploaded.data.url;
       }
+      /** @type {import('axios').AxiosResponse<import('../types').SendMessageResponse>} */
       const response = await api.post('/messages', {
         receiver: receiverId,
         product: productId,

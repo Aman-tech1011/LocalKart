@@ -1,0 +1,29 @@
+name: typecheck
+
+# Advisory for now: runs the frontend typecheck on every push and PR so
+# the typed API contracts in frontend/src/types.ts cannot rot silently.
+# It is a separate workflow from the test suite so a type error never
+# blocks the test signal, and vice versa.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run typecheck
+        working-directory: frontend

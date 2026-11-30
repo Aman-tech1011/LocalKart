@@ -39,6 +39,7 @@ export default function LoginPage() {
         ? formData
         : { email: formData.email, password: formData.password };
 
+      /** @type {import('axios').AxiosResponse<import('../types').AuthResponse>} */
       const response = await api.post(endpoint, payload);
       if (isRegister) {
         setIsOtpSent(true);
@@ -71,6 +72,7 @@ export default function LoginPage() {
   // Returns { ok, user?, message? } — the OTP page animates from this.
   const verifyCode = async (code) => {
     try {
+      /** @type {import('axios').AxiosResponse<import('../types').AuthResponse>} */
       const response = await api.post('/auth/verify-email', { email: formData.email, code });
       return { ok: true, user: response.data.user };
     } catch (error) {
@@ -85,6 +87,7 @@ export default function LoginPage() {
   // (backend enforces the 60s cooldown + 5/hour per-email cap).
   const resendCode = async () => {
     try {
+      /** @type {import('axios').AxiosResponse<import('../types').MessageResponse>} */
       const response = await api.post('/auth/register', formData);
       return { ok: true, message: response.data.message };
     } catch (error) {

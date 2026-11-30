@@ -14,7 +14,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('user');
 
     api.get('/auth/me')
-      .then((response) => {
+      .then((/** @type {import('axios').AxiosResponse<import('../types').MeResponse>} */ response) => {
         if (sessionRequestId.current === requestId) setUser(response.data.user);
       })
       .catch((error) => {

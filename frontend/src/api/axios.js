@@ -16,7 +16,7 @@ const getCsrfToken = () => {
   if (csrfToken) return Promise.resolve(csrfToken);
   if (!csrfTokenPromise) {
     csrfTokenPromise = api.get('/auth/csrf-token')
-      .then((response) => {
+      .then((/** @type {import('axios').AxiosResponse<import('./types').CsrfTokenResponse>} */ response) => {
         csrfToken = response.data.token;
         return csrfToken;
       })
