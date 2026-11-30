@@ -1,0 +1,23 @@
+name: keepalive
+
+# Pings the live backend every 10 minutes so Render's free tier does not
+# sleep (~15 min idle -> ~50 s cold start on the next request).
+# Schedule + manual dispatch only: it never runs on pull requests, so it
+# can never block a merge, and a failed ping never fails the run.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /api/health
+        continue-on-error: true
+        run: |
+          curl --fail --show-error --silent --max-time 30 \
+            https://localkart-backend-cyz6.onrender.com/api/health
