@@ -229,7 +229,7 @@ a {
   min-width: 150px;
 }
 
-.footer-column h3 {
+.footer-column h4 {
   margin: 0 0 8px;
   font-size: 0.8rem;
   font-weight: 800;
@@ -720,67 +720,6 @@ a {
   border-radius: 18px;
   border: 1px dashed var(--border);
   color: var(--muted);
-}
-
-/* First-load skeleton: same footprint as a product rail card, so the page
-   does not jump when listings arrive. Shimmer off for reduced motion. */
-.loading-skeleton {
-  grid-column: 1 / -1;
-}
-
-.waking-note {
-  text-align: center;
-  color: var(--muted);
-  padding: 8px 12px 20px;
-  margin: 0;
-}
-
-.skeleton-grid {
-  display: flex;
-  gap: 16px;
-  overflow: hidden;
-}
-
-.skeleton-card {
-  flex: 0 0 clamp(258px, 23vw, 292px);
-  min-height: 478px;
-  border-radius: 18px;
-  border: 1px solid var(--border);
-  background: white;
-  padding: 12px;
-}
-
-.skeleton-image,
-.skeleton-line {
-  border-radius: 12px;
-  background: linear-gradient(90deg, var(--surface-subtle) 25%, #e8edf5 50%, var(--surface-subtle) 75%);
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.4s ease infinite;
-}
-
-.skeleton-image {
-  height: 190px;
-  margin-bottom: 16px;
-}
-
-.skeleton-line {
-  height: 14px;
-  margin: 10px 0;
-}
-
-.skeleton-line-short {
-  width: 55%;
-}
-
-@keyframes skeleton-shimmer {
-  to { background-position: -200% 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skeleton-image,
-  .skeleton-line {
-    animation: none;
-  }
 }
 
 .auth-page {
@@ -1669,17 +1608,6 @@ a {
     display: none;
   }
 
-  /* Footer columns are 150px min-width each and the row never wrapped,
-     so the page scrolled horizontally (scrollWidth 690 at 390px). */
-  .footer-inner {
-    flex-wrap: wrap;
-  }
-
-  .footer-column {
-    min-width: 0;
-    flex: 1 1 140px;
-  }
-
   .hero-search {
     gap: 8px;
     padding-left: 12px;
@@ -1982,78 +1910,6 @@ a {
   text-align: right;
 }
 
-.read-ticks {
-  color: #8290a4;
-  font-weight: 700;
-}
-
-.read-ticks.read {
-  color: #2563eb;
-}
-
-.load-older {
-  align-self: center;
-}
-
-.chat-image {
-  display: block;
-  max-width: 240px;
-  margin: 8px 0 4px;
-  border-radius: 12px;
-}
-
-.chat-image-preview {
-  position: relative;
-  flex-shrink: 0;
-}
-
-.chat-image-preview img {
-  display: block;
-  width: 64px;
-  height: 64px;
-  border-radius: 10px;
-  object-fit: cover;
-}
-
-.chat-image-preview button {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: #fff;
-  color: #333;
-  font-size: 0.9rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.unread-badge {
-  margin-left: 8px;
-  min-width: 20px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--primary);
-  color: #fff;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-align: center;
-}
-
-.profile-unread-dot {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--primary);
-  border: 2px solid #fff;
-}
-
 .chat-empty {
   align-self: center;
   margin: auto;
@@ -2214,7 +2070,6 @@ a {
 }
 
 .profile-trigger {
-  position: relative;
   display: grid;
   width: 46px;
   height: 46px;
@@ -2855,7 +2710,7 @@ a {
 }
 
 .hero-product-details span {
-  color: #595959;
+  color: #777;
   font-size: 0.66rem;
   font-weight: 800;
   letter-spacing: 0.08em;

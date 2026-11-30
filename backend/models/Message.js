@@ -19,13 +19,7 @@ const messageSchema = new mongoose.Schema(
     },
     content: {
       type: String,
-      trim: true,
-    },
-    // Optional Cloudinary/local URL of a photo shared in this message.
-    // Text is optional too — a message needs text OR a photo (enforced
-    // in sendMessage), so neither field is required on its own.
-    image: {
-      type: String,
+      required: true,
       trim: true,
     },
     read: {
