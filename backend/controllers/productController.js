@@ -2,6 +2,7 @@ const fs = require('fs/promises');
 const Product = require('../models/Product');
 const Message = require('../models/Message');
 const { cloudinary, hasCloudinaryConfig } = require('../config/cloudinary');
+const { sameCampus } = require('../utils/campus');
 
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const demoTitlePattern = /^LocalKart Demo \d+:/i;
@@ -244,9 +245,7 @@ const requestPurchase = async (req, res) => {
       return res.status(403).json({ message: 'You cannot buy your own listing' });
     }
 
-    const buyerCampus = req.user.college?.trim().toLowerCase();
-    const listingCampus = listing.college?.trim().toLowerCase();
-    if (!buyerCampus || !listingCampus || buyerCampus !== listingCampus) {
+    if (!sameCampus(req.user.college, listing.college)) {
       return res.status(403).json({ message: 'Purchases are limited to your campus marketplace' });
     }
 

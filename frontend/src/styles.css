@@ -1917,6 +1917,78 @@ a {
   text-align: right;
 }
 
+.read-ticks {
+  color: #8290a4;
+  font-weight: 700;
+}
+
+.read-ticks.read {
+  color: #2563eb;
+}
+
+.load-older {
+  align-self: center;
+}
+
+.chat-image {
+  display: block;
+  max-width: 240px;
+  margin: 8px 0 4px;
+  border-radius: 12px;
+}
+
+.chat-image-preview {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.chat-image-preview img {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.chat-image-preview button {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: #fff;
+  color: #333;
+  font-size: 0.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.unread-badge {
+  margin-left: 8px;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.profile-unread-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+  border: 2px solid #fff;
+}
+
 .chat-empty {
   align-self: center;
   margin: auto;
@@ -2077,6 +2149,7 @@ a {
 }
 
 .profile-trigger {
+  position: relative;
   display: grid;
   width: 46px;
   height: 46px;
