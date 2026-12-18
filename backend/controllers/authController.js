@@ -45,6 +45,26 @@ const sendPasswordResetEmail = async (email, code) => {
   });
 };
 
+// Snapshot of the resend bookkeeping, restored if the provider rejects
+// the send: a code that was never emailed must not burn the user's
+// 1-minute cooldown or one of their 5 hourly sends (2026-12-12: Brevo
+// rejected every send and five failures locked users out for an hour).
+const snapshotSendState = (record) => (record ? {
+  lastSentAt: record.lastSentAt,
+  sendWindowStartedAt: record.sendWindowStartedAt,
+  sendCount: record.sendCount,
+} : null);
+
+const restoreSendState = async (record, previous) => {
+  if (previous) {
+    Object.assign(record, previous);
+  } else {
+    record.lastSentAt = new Date(0);
+    record.sendCount = 0;
+  }
+  await record.save().catch(() => {});
+};
+
 const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body || {};
@@ -72,6 +92,7 @@ const forgotPassword = async (req, res) => {
 
     const user = await User.findOne({ email: cleanEmail });
     const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
+    const previousSendState = snapshotSendState(reset);
     if (!reset) reset = new PasswordReset({ email: cleanEmail });
 
     reset.codeHash = createOtpHash(cleanEmail, code);
@@ -89,6 +110,7 @@ const forgotPassword = async (req, res) => {
         await sendPasswordResetEmail(cleanEmail, code);
       } catch (error) {
         console.error('Password reset email delivery failed:', error.message);
+        await restoreSendState(reset, previousSendState);
         return res.status(503).json({ message: 'Could not send the password reset email. Please try again later.' });
       }
     }
@@ -285,6 +307,7 @@ const registerUser = async (req, res) => {
     const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
     const hashedPassword = await bcrypt.hash(password, 10);
     const sendCount = isWithinSendWindow ? verification.sendCount + 1 : 1;
+    const previousSendState = snapshotSendState(verification);
 
     if (!verification) {
       verification = new EmailVerification({ email: cleanEmail });
@@ -308,6 +331,7 @@ const registerUser = async (req, res) => {
       await sendVerificationEmail(cleanEmail, code);
     } catch (error) {
       console.error('Verification email delivery failed:', error.message);
+      await restoreSendState(verification, previousSendState);
       return res.status(503).json({
         message: error.message.startsWith('Email verification is not configured')
           ? error.message

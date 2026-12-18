@@ -664,3 +664,77 @@ describe('realtime messages', () => {
     }
   }, 15000);
 });
+
+describe('otp email provider failure', () => {
+  // Brevo rejecting the send (e.g. its IP security blocking the host, as
+  // inferred on 2026-12-12): the user must get a clear 503, the log must
+  // carry the provider status + code, and the failed send must not burn
+  // the resend cooldown or hourly quota — an immediate retry works.
+  const brevoRejectingFetch = async (url, options) => {
+    if (String(url).includes('api.brevo.com')) {
+      const body = JSON.stringify({ code: 'unauthorized', message: 'Key not found' });
+      return { ok: false, status: 401, text: async () => body, json: async () => JSON.parse(body) };
+    }
+    return realFetch(url, options);
+  };
+
+  it('signup: 503 with a clear message, provider detail logged, retry not blocked', async () => {
+    const { agent, csrfToken } = await agentFor();
+    const logged = [];
+    const realConsoleError = console.error;
+    console.error = (...args) => logged.push(args.join(' '));
+    global.fetch = brevoRejectingFetch;
+    let failed;
+    try {
+      failed = await agent.post('/api/auth/register')
+        .set('X-CSRF-Token', csrfToken)
+        .send({ name: 'Otp Fail', email: 'otp-fail@localkart.test', password: 'Password@123', college: 'GLA University' });
+    } finally {
+      console.error = realConsoleError;
+      global.fetch = captureBrevoCode;
+    }
+    expect(failed.status).toBe(503);
+    expect(failed.body.message).toBe('Could not send the verification email. Please try again later.');
+    const logLine = logged.join('\n');
+    expect(logLine).toContain('401');
+    expect(logLine).toContain('unauthorized');
+    // The OTP code itself must never reach the logs.
+    expect(logLine).not.toMatch(/\b\d{6}\b/);
+
+    // Immediate retry: no 60s cooldown, no quota burned by the failure.
+    const retry = await agent.post('/api/auth/register')
+      .set('X-CSRF-Token', csrfToken)
+      .send({ name: 'Otp Fail', email: 'otp-fail@localkart.test', password: 'Password@123', college: 'GLA University' });
+    expect(retry.status).toBe(200);
+  });
+
+  it('forgot-password: 503 on provider failure, retry not blocked', async () => {
+    const { agent, csrfToken } = await agentFor();
+    // Seeded directly, not via /register: the suite already sits near the
+    // per-IP email-code limiter cap (20/hour), and this test only needs
+    // an existing account for the reset send to be attempted.
+    await mongoose.model('User').create({
+      name: 'Otp Reset',
+      email: 'otp-reset@localkart.test',
+      password: 'seeded-not-a-login',
+      college: 'GLA',
+    });
+
+    global.fetch = brevoRejectingFetch;
+    let failed;
+    try {
+      failed = await agent.post('/api/auth/forgot-password')
+        .set('X-CSRF-Token', csrfToken)
+        .send({ email: 'otp-reset@localkart.test' });
+    } finally {
+      global.fetch = captureBrevoCode;
+    }
+    expect(failed.status).toBe(503);
+    expect(failed.body.message).toBe('Could not send the password reset email. Please try again later.');
+
+    const retry = await agent.post('/api/auth/forgot-password')
+      .set('X-CSRF-Token', csrfToken)
+      .send({ email: 'otp-reset@localkart.test' });
+    expect(retry.status).toBe(200);
+  });
+});
