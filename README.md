@@ -46,6 +46,7 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 - **120 demo listings** — 10 in each category, plus 10 demo sellers (seed with `npm run seed:demo`)
 - **Real listings first** — each real listing replaces one demo listing from the same category; categories without real listings keep their demo products
 - **Auto-refresh** — listings refresh every 15 seconds and when the browser tab gets focus
+- **Paginated listings API** — `GET /api/products` returns one page at a time (`?limit=` default 50, max 100, `?offset=` default 0; invalid values answer 400), the body stays a plain array, and an `X-Has-More: true/false` header says whether another page exists; the homepage and Buy page load further pages with "Load more listings". Each page is cached separately in Redis when configured
 
 ### 🔐 Auth & Security
 - **Email verification codes** — signup requires a 6-digit code sent by email (expires in 10 min, 5 attempts max, 1-min resend cooldown, max 5 codes/hour)

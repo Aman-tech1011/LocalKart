@@ -156,6 +156,20 @@ describe('listings cache', () => {
     expect(a).toMatch(/^localkart:products:v0:[0-9a-f]{32}$/);
   });
 
+  it('separates cache keys per pagination page', async () => {
+    const redis = new FakeRedis();
+    const page1 = await buildListingsCacheKey({ category: 'Books', limit: '50', offset: '0' }, redis);
+    const page1Again = await buildListingsCacheKey({ offset: '0', limit: '50', category: 'Books' }, redis);
+    const page2 = await buildListingsCacheKey({ category: 'Books', limit: '50', offset: '50' }, redis);
+    const smallerPage = await buildListingsCacheKey({ category: 'Books', limit: '10', offset: '0' }, redis);
+    const unpaged = await buildListingsCacheKey({ category: 'Books' }, redis);
+    expect(page1).toBe(page1Again);
+    expect(page1).not.toBe(page2);
+    expect(page1).not.toBe(smallerPage);
+    // Pre-pagination entries (no page in the key) never collide with a page.
+    expect(page1).not.toBe(unpaged);
+  });
+
   it('returns a miss before set, a hit after set, and counts both', async () => {
     const redis = new FakeRedis();
     const query = { category: 'Books' };

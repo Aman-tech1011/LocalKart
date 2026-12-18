@@ -58,6 +58,10 @@ export default function HomePage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const productsRef = useRef([]);
+  productsRef.current = products;
   const [selectedCategory, setSelectedCategory] = useState('');
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [maxPrice, setMaxPrice] = useState(null);
@@ -90,7 +94,13 @@ export default function HomePage() {
           params: user?.college && !import.meta.env.VITE_CAMPUS_NAME ? { college: user.college } : undefined,
         });
         if (isCurrent) {
-          setProducts(removeDuplicateListings(res.data || []));
+          // The 15s refresh refetches page 1 only; keep any extra
+          // pages the user loaded with "Load more" appended after it.
+          const page = res.data || [];
+          const pageIds = new Set(page.map((product) => product._id));
+          const extras = productsRef.current.filter((product) => !pageIds.has(product._id));
+          setProducts(removeDuplicateListings([...page, ...extras]));
+          if (!extras.length) setHasMore(res.headers?.['x-has-more'] === 'true');
           setLoadError('');
         }
       } catch (error) {
@@ -115,6 +125,27 @@ export default function HomePage() {
       window.removeEventListener('focus', fetchProducts);
     };
   }, [user?.college]);
+
+  const loadMore = async () => {
+    setLoadingMore(true);
+    try {
+      /** @type {import('axios').AxiosResponse<import('../types').ProductDTO[]>} */
+      const res = await api.get('/products', {
+        params: {
+          ...(user?.college && !import.meta.env.VITE_CAMPUS_NAME ? { college: user.college } : {}),
+          offset: productsRef.current.length,
+        },
+      });
+      const page = res.data || [];
+      setProducts((prev) => removeDuplicateListings([...prev, ...page]));
+      setHasMore(res.headers?.['x-has-more'] === 'true');
+    } catch (error) {
+      console.error('Failed to load more products:', error);
+      setLoadError(error.response?.data?.message || 'More listings could not be loaded. Please try again.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     const query = searchParams.get('search') || '';
@@ -366,6 +397,14 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="empty-state">{products.length ? 'No items match your filters.' : 'No live items yet. Be the first to list something for your campus.'}</div>
+        )}
+
+        {hasMore && !loading && !loadError && (
+          <div className="load-more-row">
+            <button className="btn btn-light" type="button" onClick={loadMore} disabled={loadingMore}>
+              {loadingMore ? 'Loading…' : 'Load more listings'}
+            </button>
+          </div>
         )}
       </section>
 

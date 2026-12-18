@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import ProductCard from '../components/ProductCard';
@@ -8,6 +8,10 @@ export default function BuyPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const productsRef = useRef([]);
+  productsRef.current = products;
   const [selectedCategory, setSelectedCategory] = useState('');
   const [maxPrice, setMaxPrice] = useState(50000);
   const [loading, setLoading] = useState(true);
@@ -28,7 +32,13 @@ export default function BuyPage() {
           params: user?.college && !import.meta.env.VITE_CAMPUS_NAME ? { college: user.college } : undefined,
         });
         if (current) {
-          setProducts(response.data || []);
+          // The 15s refresh refetches page 1 only; keep any extra
+          // pages the user loaded with "Load more" appended after it.
+          const page = response.data || [];
+          const pageIds = new Set(page.map((product) => product._id));
+          const extras = productsRef.current.filter((product) => !pageIds.has(product._id));
+          setProducts([...page, ...extras]);
+          if (!extras.length) setHasMore(response.headers?.['x-has-more'] === 'true');
           setError('');
         }
       } catch (requestError) {
@@ -52,6 +62,30 @@ export default function BuyPage() {
       window.removeEventListener('focus', loadProducts);
     };
   }, [user?.college]);
+
+  const loadMore = async () => {
+    setLoadingMore(true);
+    try {
+      /** @type {import('axios').AxiosResponse<import('../types').ProductDTO[]>} */
+      const response = await api.get('/products', {
+        params: {
+          ...(user?.college && !import.meta.env.VITE_CAMPUS_NAME ? { college: user.college } : {}),
+          offset: productsRef.current.length,
+        },
+      });
+      const page = response.data || [];
+      setProducts((prev) => {
+        const ids = new Set(prev.map((product) => product._id));
+        return [...prev, ...page.filter((product) => !ids.has(product._id))];
+      });
+      setHasMore(response.headers?.['x-has-more'] === 'true');
+    } catch (requestError) {
+      console.error('Failed to load more listings:', requestError);
+      setError(requestError.response?.data?.message || 'Could not load more listings. Please try again.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const categories = useMemo(
     () => [...new Set(products.map((product) => product.category).filter(Boolean))].sort(),
@@ -140,6 +174,14 @@ export default function BuyPage() {
           </div>
         )}
       </div>
+
+      {hasMore && !loading && !error && (
+        <div className="load-more-row">
+          <button className="btn btn-light" type="button" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? 'Loading…' : 'Load more listings'}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

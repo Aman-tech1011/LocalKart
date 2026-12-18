@@ -182,6 +182,39 @@ describe('products', () => {
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body.length).toBeGreaterThanOrEqual(5);
     expect(res.body.every((p) => p.category === 'Books')).toBe(true);
+    expect(res.headers['x-has-more']).toBe('false');
+  });
+
+  it('paginates products with limit/offset and the X-Has-More header', async () => {
+    const page1 = await request(app).get('/api/products?category=Books&limit=2&offset=0');
+    expect(page1.status).toBe(200);
+    expect(page1.body).toHaveLength(2);
+    expect(page1.headers['x-has-more']).toBe('true');
+
+    const page2 = await request(app).get('/api/products?category=Books&limit=2&offset=2');
+    expect(page2.status).toBe(200);
+    expect(page2.body).toHaveLength(2);
+    expect(page2.headers['x-has-more']).toBe('true');
+
+    const page3 = await request(app).get('/api/products?category=Books&limit=2&offset=4');
+    expect(page3.status).toBe(200);
+    expect(page3.body).toHaveLength(1);
+    expect(page3.headers['x-has-more']).toBe('false');
+
+    const seen = [...page1.body, ...page2.body, ...page3.body].map((p) => p._id);
+    expect(new Set(seen).size).toBe(5);
+
+    const beyond = await request(app).get('/api/products?category=Books&limit=2&offset=50');
+    expect(beyond.status).toBe(200);
+    expect(beyond.body).toEqual([]);
+    expect(beyond.headers['x-has-more']).toBe('false');
+  });
+
+  it('rejects invalid pagination params', async () => {
+    for (const query of ['limit=0', 'limit=101', 'limit=abc', 'offset=-1', 'offset=1.5']) {
+      const res = await request(app).get(`/api/products?${query}`);
+      expect(res.status).toBe(400);
+    }
   });
 
   it('rejects creating a product with no title', async () => {
