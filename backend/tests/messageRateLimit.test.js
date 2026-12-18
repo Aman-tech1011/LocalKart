@@ -10,8 +10,14 @@ import {
   agentFor, createBrevoStub, registerAndVerify, setupTestEnv, startTestDb, stopTestDb,
 } from './testHelpers';
 
-// Short window so the reset test waits ~3s of real time, not a minute.
-setupTestEnv({ MESSAGE_RATE_LIMIT_WINDOW_MS: '3000' });
+// Short window so the reset test waits ~3s of real time, not a minute,
+// and a small limit to match: with the production limit of 30, tripping
+// the limiter needs 30 sequential sends inside that 3s window (100ms per
+// send), so under full-suite CPU contention the window reset mid-loop,
+// the counter restarted, and the 31st send was not blocked — the flake
+// noted in PR #19. A limit of 3 needs only 4 requests per window; the
+// production default (30/min) is untouched.
+setupTestEnv({ MESSAGE_RATE_LIMIT_WINDOW_MS: '3000', MESSAGE_RATE_LIMIT_MAX: '3' });
 
 let mongo;
 let mongoDbPath;
@@ -62,12 +68,12 @@ describe('message rate limit', () => {
     await registerAndVerify(otherCtx.agent, otherCtx.csrfToken, 'rlother@localkart.test', sentCodes);
   });
 
-  it('allows 30 messages a minute, then answers 429 with Retry-After', async () => {
-    for (let i = 0; i < 30; i += 1) {
+  it('allows up to the limit, then answers 429 with Retry-After', async () => {
+    for (let i = 0; i < 3; i += 1) {
       const res = await sendMessage(spammerCtx, sellerId, productId, i);
       expect(res.status).toBe(201);
     }
-    const blocked = await sendMessage(spammerCtx, sellerId, productId, 30);
+    const blocked = await sendMessage(spammerCtx, sellerId, productId, 3);
     expect(blocked.status).toBe(429);
     expect(blocked.body.message).toBe('Too many messages, please wait a bit and try again.');
     expect(blocked.headers['retry-after']).toBeDefined();
@@ -92,12 +98,12 @@ describe('message rate limit', () => {
       .set('X-CSRF-Token', uploaderCtx.csrfToken)
       .attach('image', png, 'photo.png');
     expect(uploaded.status).toBe(201);
-    for (let i = 0; i < 29; i += 1) {
+    for (let i = 0; i < 2; i += 1) {
       const res = await sendMessage(uploaderCtx, sellerId, productId, i);
       expect(res.status).toBe(201);
     }
-    // 1 upload + 29 sends = 30 hits; the next send is over the limit.
-    const blocked = await sendMessage(uploaderCtx, sellerId, productId, 29);
+    // 1 upload + 2 sends = 3 hits (the test limit); next send is over it.
+    const blocked = await sendMessage(uploaderCtx, sellerId, productId, 2);
     expect(blocked.status).toBe(429);
     await rm(path.join(process.cwd(), 'uploads', uploaded.body.url.split('/').pop()), { force: true });
   }, 30000);
