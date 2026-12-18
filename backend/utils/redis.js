@@ -52,7 +52,7 @@ function getListingsCacheTtlSeconds() {
 // anything else (e.g. a tracking param) must not split the cache.
 function buildListingsQueryHash(query) {
   const picked = {};
-  for (const field of ['category', 'minPrice', 'maxPrice', 'search', 'status', 'college']) {
+  for (const field of ['category', 'minPrice', 'maxPrice', 'search', 'status', 'college', 'limit', 'offset']) {
     if (query[field] !== undefined && query[field] !== '') picked[field] = String(query[field]);
   }
   return crypto.createHash('sha256').update(JSON.stringify(picked)).digest('hex').slice(0, 32);

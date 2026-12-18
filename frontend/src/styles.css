@@ -722,6 +722,12 @@ a {
   color: var(--muted);
 }
 
+.load-more-row {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0 8px;
+}
+
 .auth-page {
   min-height: 70vh;
   display: grid;

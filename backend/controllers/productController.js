@@ -142,9 +142,33 @@ const createProduct = async (req, res) => {
   }
 };
 
+// Offset pagination params: `limit` (default 50, max 100) + `offset`
+// (default 0) — same limits as message pagination. Returns
+// { limit, offset } or { error } for a 400. Kept out of getProducts
+// so that function stays under Sonar's complexity limit.
+const parseProductPage = (query) => {
+  let limit = 50;
+  if (query.limit !== undefined) {
+    limit = Number(query.limit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return { error: 'Limit must be between 1 and 100' };
+    }
+  }
+  let offset = 0;
+  if (query.offset !== undefined) {
+    offset = Number(query.offset);
+    if (!Number.isInteger(offset) || offset < 0) {
+      return { error: 'Offset must be a non-negative integer' };
+    }
+  }
+  return { limit, offset };
+};
+
 const getProducts = async (req, res) => {
   try {
     const { category, minPrice, maxPrice, search, status } = req.query;
+    const { limit, offset, error } = parseProductPage(req.query);
+    if (error) return res.status(400).json({ message: error });
     const filter = { status: status === 'sold' ? 'sold' : 'active' };
     const requestedCampus = typeof req.query.college === 'string' ? req.query.college.trim() : '';
     const campusName = process.env.CAMPUS_NAME?.trim() || requestedCampus;
@@ -166,27 +190,39 @@ const getProducts = async (req, res) => {
       filter.$or = [{ title: term }, { description: term }, { category: term }];
     }
 
+    // Normalized limit/offset always join the cache key, so each page
+    // caches separately and pre-pagination cache entries (plain arrays,
+    // no page in the key) can never be served for a paged request.
     const cacheQuery = {
       category, minPrice, maxPrice, search, status: filter.status, college: campusName,
+      limit: String(limit), offset: String(offset),
     };
     const cached = await getCachedListings(cacheQuery);
     if (cached.hit) {
       res.set('X-Cache', 'HIT');
-      return res.status(200).json(cached.value);
+      res.set('X-Has-More', cached.value.hasMore ? 'true' : 'false');
+      return res.status(200).json(cached.value.items);
     }
 
     const replacedDemoIds = await getReplacedDemoIds(campusName);
     if (replacedDemoIds.length) filter._id = { $nin: replacedDemoIds };
 
-    const products = await Product.find(filter)
+    // One extra row probes whether another page exists, so no count
+    // query is needed. _id breaks createdAt ties so pages are stable.
+    const rows = await Product.find(filter)
       .populate('seller', 'name college')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(offset)
+      .limit(limit + 1);
+    const hasMore = rows.length > limit;
+    const products = hasMore ? rows.slice(0, limit) : rows;
 
     // The header is set before sending so the hit rate is measurable
     // from access logs; the cache write runs after the response is out.
     res.set('X-Cache', isRedisConfigured() ? 'MISS' : 'BYPASS');
+    res.set('X-Has-More', hasMore ? 'true' : 'false');
     res.status(200).json(products);
-    await setCachedListings(cacheQuery, products);
+    await setCachedListings(cacheQuery, { items: products, hasMore });
   } catch (error) {
     console.error('Product fetch failed:', error);
     res.status(500).json({ message: 'Error fetching products' });
