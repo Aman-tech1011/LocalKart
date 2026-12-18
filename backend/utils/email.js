@@ -23,24 +23,49 @@ const sendEmailViaBrevo = async ({ to, subject, text }) => {
   const configurationError = getEmailConfigurationError();
   if (configurationError) throw new Error(configurationError);
 
-  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: {
-      'api-key': process.env.BREVO_API_KEY,
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      sender: { name: 'LocalKart', email: process.env.BREVO_FROM },
-      to: [{ email: to }],
-      subject,
-      textContent: text,
-    }),
-  });
+  let response;
+  try {
+    response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': process.env.BREVO_API_KEY,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        sender: { name: 'LocalKart', email: process.env.BREVO_FROM },
+        to: [{ email: to }],
+        subject,
+        textContent: text,
+      }),
+    });
+  } catch (error) {
+    // Network-level failure (DNS, timeout, connection reset): no HTTP
+    // status exists, so say so instead of leaking a bare "fetch failed".
+    const clean = String(error.message || error).replace(/[\r\n]+/g, ' ');
+    throw new Error(`Email sending failed (network): ${clean}`);
+  }
 
   if (!response.ok) {
+    // Brevo errors are JSON ({ code, message }). Surface one clean line
+    // with the status + provider code so a dashboard-side block (e.g.
+    // Brevo IP security rejecting the host, as on 2026-12-12) is
+    // diagnosable from the logs alone, without dumping the raw body —
+    // newlines in a log line are a log-injection hole (Sonar S5145).
     const detail = await response.text().catch(() => '');
-    throw new Error(`Email sending failed (${response.status}): ${detail}`);
+    let providerCode = '';
+    let providerMessage = detail;
+    try {
+      const parsed = JSON.parse(detail);
+      providerCode = parsed.code || '';
+      providerMessage = parsed.message || detail;
+    } catch {
+      // Non-JSON body: keep the raw detail, sanitised below.
+    }
+    const clean = String(providerMessage).replace(/[\r\n]+/g, ' ').slice(0, 300);
+    throw new Error(
+      `Email sending failed (${response.status}${providerCode ? ` ${providerCode}` : ''}): ${clean}`
+    );
   }
 };
 

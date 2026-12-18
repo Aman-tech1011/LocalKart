@@ -55,6 +55,7 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 - **CSRF protection** — every mutating API request requires a CSRF token
 - **Rate limits** — auth endpoints have IP-based rate limits (process-local store). The per-user chat limit (30 messages/min) and the homepage listings cache (60s TTL, `X-Cache: HIT/MISS` header, invalidated on listing create/update/purchase/sale/delete) use Upstash Redis when `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` are set, so the cap holds across Render instances; without them the limiter stays process-local and listings are never cached
 - **Password reset** — reset from the login page using an email code
+- **Email delivery failures are honest** — if Brevo rejects an OTP/reset send, the API answers 503 ("Could not send the verification email…") instead of pretending a code is on its way, the log line carries the Brevo HTTP status + error code (never the code itself or the API key), and the failed send does not burn the 1-min cooldown or the 5/hour quota, so an immediate retry works. Note: a Brevo-side block (e.g. Brevo IP security rejecting the host) is fixed in the Brevo dashboard — authorize the backend's IPs there — not in code
 - **Production cookies** — marked `Secure` over HTTPS; configure `FRONTEND_URL` for separate frontend origins
 
 ### 💬 Buying & Selling
