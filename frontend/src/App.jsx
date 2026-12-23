@@ -12,6 +12,7 @@ const SellPage = lazy(() => import('./pages/SellPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const ProductPage = lazy(() => import('./pages/ProductPage'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage'));
+const SellerPage = lazy(() => import('./pages/SellerPage'));
 import { AuthProvider, useAuth } from './context/AuthContext';
 import './styles.css';
 
@@ -58,6 +59,7 @@ function App() {
                 <Route path="/sell" element={<RequireAuth><SellPage /></RequireAuth>} />
                 <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
                 <Route path="/product/:productId" element={<ProductPage />} />
+                <Route path="/seller/:userId" element={<SellerPage />} />
                 <Route path="/messages" element={<RequireAuth><MessagesPage /></RequireAuth>} />
                 <Route path="/messages/:productId" element={<RequireAuth><MessagesPage /></RequireAuth>} />
                 <Route path="/messages/:productId/:otherUserId" element={<RequireAuth><MessagesPage /></RequireAuth>} />

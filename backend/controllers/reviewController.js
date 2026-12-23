@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Review = require('../models/Review');
 const Product = require('../models/Product');
 
@@ -14,10 +15,31 @@ const createReview = async (req, res) => {
       return res.status(400).json({ message: 'Rating must be between 1 and 5' });
     }
 
+    if (!mongoose.isValidObjectId(product) || !mongoose.isValidObjectId(reviewedUser)) {
+      return res.status(400).json({ message: 'Invalid product or user id' });
+    }
+
     const productExists = await Product.findById(product);
 
     if (!productExists) {
       return res.status(404).json({ message: 'Product not found' });
+    }
+
+    // Only the buyer of a completed sale can review, and only the
+    // seller of that sale — otherwise anyone could farm or tank a
+    // seller's rating without ever buying anything.
+    const isBuyer = productExists.purchasedBy
+      && String(productExists.purchasedBy) === String(req.user._id);
+    if (productExists.status !== 'sold' || !isBuyer) {
+      return res.status(403).json({ message: 'Only the buyer of a completed sale can review this seller' });
+    }
+    if (String(productExists.seller) !== String(reviewedUser)) {
+      return res.status(400).json({ message: 'Reviewed user is not the seller of this product' });
+    }
+
+    const existing = await Review.findOne({ reviewer: req.user._id, product: productExists._id });
+    if (existing) {
+      return res.status(409).json({ message: 'You have already reviewed this purchase' });
     }
 
     const review = await Review.create({
