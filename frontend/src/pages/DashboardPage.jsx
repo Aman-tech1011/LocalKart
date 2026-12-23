@@ -5,6 +5,88 @@ import MarketplaceImage from '../components/MarketplaceImage';
 
 const formatPrice = (price) => `₹${Number(price || 0).toLocaleString('en-IN')}`;
 
+const CATEGORIES = [
+  'Mobiles', 'Laptops', 'Audio', 'Accessories', 'Books', 'Cycles',
+  'Furniture', 'Study Materials', 'Gadgets', 'Electronics', 'Clothes', 'Others',
+];
+const CONDITIONS = ['Like New', 'Excellent', 'Good', 'Average'];
+
+function EditListingForm({ product, onSave, onCancel }) {
+  const [form, setForm] = useState({
+    title: product.title || '',
+    description: product.description || '',
+    category: product.category || 'Others',
+    price: product.price ?? '',
+    condition: product.condition || 'Good',
+    location: product.location || '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+
+  const handleChange = (event) => {
+    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setFormError('');
+    try {
+      const response = await api.put(`/products/${product._id}`, {
+        ...form,
+        price: Number(form.price),
+      });
+      onSave(response.data.product);
+    } catch (requestError) {
+      setFormError(requestError.response?.data?.message || 'Could not save these changes.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form className="edit-listing-form" onSubmit={handleSubmit}>
+      <label>
+        Title
+        <input name="title" value={form.title} onChange={handleChange} maxLength="100" required />
+      </label>
+      <label>
+        Category
+        <select name="category" value={form.category} onChange={handleChange}>
+          {CATEGORIES.map((category) => <option key={category}>{category}</option>)}
+        </select>
+      </label>
+      <label>
+        Price (₹)
+        <input name="price" type="number" min="0" step="1" value={form.price} onChange={handleChange} required />
+      </label>
+      <label>
+        Condition
+        <select name="condition" value={form.condition} onChange={handleChange}>
+          {CONDITIONS.map((condition) => <option key={condition}>{condition}</option>)}
+        </select>
+      </label>
+      <label>
+        Meetup area
+        <input name="location" value={form.location} onChange={handleChange} maxLength="100" placeholder="e.g. Near library gate" />
+      </label>
+      <label className="edit-listing-description">
+        Description
+        <textarea name="description" rows="3" value={form.description} onChange={handleChange} maxLength="2000" required />
+      </label>
+      {formError && <p className="form-message error-message" role="alert">{formError}</p>}
+      <div className="edit-listing-actions">
+        <button className="btn btn-primary" type="submit" disabled={saving}>
+          {saving ? 'Saving…' : 'Save changes'}
+        </button>
+        <button className="btn btn-light" type="button" onClick={onCancel} disabled={saving}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export default function DashboardPage() {
   const location = useLocation();
   const [products, setProducts] = useState([]);
@@ -14,6 +96,7 @@ export default function DashboardPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(location.state?.notice || '');
   const [confirmingSaleId, setConfirmingSaleId] = useState('');
+  const [editingId, setEditingId] = useState('');
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -149,6 +232,13 @@ export default function DashboardPage() {
                 </div>
                 <div className="seller-listing-actions">
                   <Link className="btn btn-light" to={`/product/${product._id}`}>View</Link>
+                  <button
+                    className="btn btn-light"
+                    onClick={() => setEditingId(editingId === product._id ? '' : product._id)}
+                    aria-expanded={editingId === product._id}
+                  >
+                    Edit
+                  </button>
                   {product.purchaseRequestedBy ? (
                     <button
                       className="btn btn-primary"
@@ -164,6 +254,19 @@ export default function DashboardPage() {
                   )}
                   <button className="btn btn-danger-light" onClick={() => deleteListing(product)}>Remove</button>
                 </div>
+                {editingId === product._id && (
+                  <EditListingForm
+                    product={product}
+                    onCancel={() => setEditingId('')}
+                    onSave={(updated) => {
+                      setProducts((current) => current.map((item) => (
+                        item._id === updated._id ? { ...item, ...updated } : item
+                      )));
+                      setEditingId('');
+                      setNotice('Listing updated.');
+                    }}
+                  />
+                )}
               </article>
             ))}
           </div>
