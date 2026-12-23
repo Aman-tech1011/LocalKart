@@ -40,13 +40,13 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 ## 🎯 Features
 
 ### 🛍️ Marketplace
-- **Browse live listings** — search and filter by category and price
+- **Browse live listings** — search, category and price filters plus sorting (newest, price low→high, price high→low) run on the server, so results cover every listing, not just the pages already loaded
 - **12 categories** — Mobiles, Laptops, Audio, Books, Cycles, and 7 more
 - **Category rails** — the homepage shows a separate horizontal rail for each category
 - **120 demo listings** — 10 in each category, plus 10 demo sellers (seed with `npm run seed:demo`)
 - **Real listings first** — each real listing replaces one demo listing from the same category; categories without real listings keep their demo products
 - **Auto-refresh** — listings refresh every 15 seconds and when the browser tab gets focus
-- **Paginated listings API** — `GET /api/products` returns one page at a time (`?limit=` default 50, max 100, `?offset=` default 0; invalid values answer 400), the body stays a plain array, and an `X-Has-More: true/false` header says whether another page exists; the homepage and Buy page load further pages with "Load more listings". Each page is cached separately in Redis when configured
+- **Paginated listings API** — `GET /api/products` returns one page at a time (`?limit=` default 50, max 100, `?offset=` default 0; invalid values answer 400), the body stays a plain array, and an `X-Has-More: true/false` header says whether another page exists; the homepage and Buy page load further pages with "Load more listings". Each page is cached separately in Redis when configured. Filters compose with pagination: `?search=`, `?category=`, `?minPrice=`/`?maxPrice=`, `?college=`, and `?sort=newest|price_asc|price_desc` (default `newest`; an unknown sort answers 400). Changing any filter in the UI resets back to the first page
 
 ### 🔐 Auth & Security
 - **Email verification codes** — signup requires a 6-digit code sent by email (expires in 10 min, 5 attempts max, 1-min resend cooldown, max 5 codes/hour)
@@ -240,14 +240,13 @@ What Step 8a added is typecheck tooling plus typed API contracts:
   and the live API is caught by the tests, not by the compiler).
 - `frontend/src/vite-env.d.ts` (`vite/client` types).
 
-`npm run typecheck` is advisory for now: it is not wired into the
-build and not yet enforced by CI. The enforcement piece — two
-workflows, `typecheck.yml` (`npm run typecheck`) and `test.yml`
-(backend tests + frontend tests + `vite build`) on push/PR — is
-created via the GitHub web UI on the branch, because the push API
-rejects workflow paths. Until those workflows exist, run
-`npm run typecheck` by hand before opening a PR that touches the
-frontend.
+CI runs on every pull request: `typecheck.yml` (`npm run typecheck`),
+`test.yml` (backend tests + frontend tests + `vite build`), and
+`pr-review.yml`, which posts one auto-updated summary comment per PR
+(files changed, areas touched, review checklist). CodeRabbit
+(`.coderabbit.yaml`) adds a line-by-line AI review on top once its
+GitHub App is installed on the repo — free for public repos, no API
+key needed.
 
 ## 🌍 Production Deployment
 

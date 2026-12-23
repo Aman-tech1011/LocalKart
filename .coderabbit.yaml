@@ -1,0 +1,35 @@
+# CodeRabbit AI review config — free for public repos.
+# Reviews every PR automatically once the CodeRabbit GitHub App is
+# installed on the repo (github.com/marketplace/coderabbit).
+language: en-US
+tone_instructions: >
+  Be direct and specific. Flag real bugs, security holes and broken
+  behaviour first; skip style nitpicks the linter would catch.
+reviews:
+  profile: assertive
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!frontend/dist/**"
+    - "!**/node_modules/**"
+  path_instructions:
+    - path: "backend/**"
+      instructions: >
+        Express + Mongoose API. Check auth (protect middleware) on
+        mutating routes, ObjectId validation before queries, no secrets
+        or OTP codes in logs/responses, and that errors return clean
+        JSON without stack traces.
+    - path: "frontend/src/**"
+      instructions: >
+        React 18 + Vite, plain JavaScript. Check accessibility
+        (labels, aria-pressed/expanded), dark-mode safety via the CSS
+        variables in styles.css, and that user input is never rendered
+        as raw HTML.
+chat:
+  auto_reply: true
