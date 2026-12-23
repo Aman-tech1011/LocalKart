@@ -59,7 +59,11 @@ export default function ProductCard({ product, variant = 'default' }) {
             <span className="price-label">Price</span>
             <strong>₹{Number(product.price || 0).toLocaleString('en-IN')}</strong>
           </div>
-          <span className="seller-name">by {sellerName}</span>
+          <span className="seller-name">
+            by {typeof product.seller === 'object' && product.seller._id ? (
+              <Link to={`/seller/${product.seller._id}`}>{sellerName}</Link>
+            ) : sellerName}
+          </span>
         </div>
         <Link className="product-buy-link" to={`/product/${product._id || product.id}`}>
           Message {sellerName} <span aria-hidden="true">→</span>
