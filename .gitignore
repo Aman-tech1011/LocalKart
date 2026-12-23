@@ -7,3 +7,4 @@ node_modules/
 npm-debug.log*
 frontend/.tsupgrader/
 load-tests/results/
+test-results/
