@@ -1,0 +1,77 @@
+name: PR review summary
+
+# Posts (and keeps updated) one summary comment on every pull request:
+# what changed, how big it is, and the review checklist. Uses
+# pull_request_target so it can comment on fork PRs too — it never
+# checks out or runs PR code, only reads the PR through the API.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  summary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = '<!-- localkart-pr-summary -->';
+            const pr = context.payload.pull_request;
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+            const additions = files.reduce((sum, f) => sum + f.additions, 0);
+            const deletions = files.reduce((sum, f) => sum + f.deletions, 0);
+            const areas = [
+              ['Backend', files.filter((f) => f.filename.startsWith('backend/')).length],
+              ['Frontend', files.filter((f) => f.filename.startsWith('frontend/')).length],
+              ['Docs', files.filter((f) => f.filename.endsWith('.md')).length],
+              ['CI / config', files.filter((f) => f.filename.startsWith('.github/') || f.filename.startsWith('.coderabbit')).length],
+            ].filter(([, count]) => count > 0);
+            const touchesUi = files.some((f) => /^frontend\/src\/.*\.(jsx|css)$/.test(f.filename));
+            const touchesApi = files.some((f) => f.filename.startsWith('backend/'));
+            const body = [
+              marker,
+              '## PR summary',
+              '',
+              `**${files.length} files changed** (+${additions} / -${deletions})` +
+                (areas.length ? ` — ${areas.map(([name, count]) => `${name}: ${count}`).join(', ')}` : ''),
+              '',
+              '### Review checklist',
+              '- [ ] Tests and typecheck checks are green',
+              '- [ ] No secrets, keys or `.env` values in the diff',
+              '- [ ] README updated if behaviour or API changed',
+              ...(touchesApi ? ['- [ ] New/changed endpoints validate input and require auth where needed'] : []),
+              ...(touchesUi ? ['- [ ] UI change checked on mobile width and in dark mode'] : []),
+              '',
+              '_CodeRabbit reviews this PR line by line; this comment is the quick map._',
+            ].join('\n');
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr.number,
+              per_page: 100,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                body,
+              });
+            }
