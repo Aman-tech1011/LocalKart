@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { getSocket } from '../api/socket';
 import NotificationBell from './NotificationBell';
+import ClearSearchInput from './ClearSearchInput';
 
 const getId = (value) => String(value?._id || value?.id || value || '');
 
@@ -122,12 +123,11 @@ export default function Navbar() {
 
       <form className="nav-search" role="search" onSubmit={handleSearch}>
         <span aria-hidden="true">⌕</span>
-        <input
-          type="search"
-          aria-label="Search campus listings"
+        <ClearSearchInput
+          ariaLabel="Search campus listings"
           placeholder="Search books, mobiles, cycles..."
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={setSearch}
         />
         <button type="submit" aria-label="Search">Search</button>
       </form>
