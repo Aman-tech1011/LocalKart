@@ -116,7 +116,7 @@ export default function Navbar() {
   return (
     <nav className="navbar">
       <div className="brand-wrap">
-        <div className="brand-badge" aria-hidden="true">L</div>
+        <img className="brand-logo" src="/logo.png" alt="" aria-hidden="true" />
         <Link to="/" className="brand-name">LocalKart</Link>
       </div>
 

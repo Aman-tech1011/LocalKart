@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
-import NeonAuth from './NeonAuth';
+import SignInCard from './SignInCard';
 import OtpVerification from './OtpVerification';
 
-// Orchestrator only: the neon lamp form (NeonAuth) handles login/signup,
+// Orchestrator only: the HextaUI sign-in card (SignInCard) handles login/signup,
 // the V4 cube page (OtpVerification) handles the email-code step.
 // All API calls stay here so the visuals never fake a result.
 export default function LoginPage() {
@@ -120,7 +120,7 @@ export default function LoginPage() {
   }
 
   return (
-    <NeonAuth
+    <SignInCard
       isRegister={isRegister}
       formData={formData}
       onChange={handleChange}

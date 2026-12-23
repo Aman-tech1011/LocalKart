@@ -691,6 +691,29 @@ describe('realtime messages', () => {
     }
   }, 15000);
 
+  it('relays a typing indicator to the receiver with the authenticated sender', async () => {
+    const sellerSocket = ioClient(socketUrl, {
+      reconnection: false,
+      extraHeaders: { Cookie: seller.cookie },
+    });
+    const buyerSocket = ioClient(socketUrl, {
+      reconnection: false,
+      extraHeaders: { Cookie: buyer.cookie },
+    });
+    try {
+      await Promise.all([waitFor(sellerSocket, 'connect'), waitFor(buyerSocket, 'connect')]);
+      const typing = waitFor(sellerSocket, 'typing');
+      // A spoofed sender in the payload must be ignored.
+      buyerSocket.emit('typing', { receiver: seller.user.id, product: productId, sender: 'spoofed' });
+      const event = await typing;
+      expect(String(event.sender)).toBe(buyer.user.id);
+      expect(String(event.product)).toBe(productId);
+    } finally {
+      sellerSocket.disconnect();
+      buyerSocket.disconnect();
+    }
+  }, 15000);
+
   const messageAlerts = () => sentEmails.filter((email) => email.subject === 'New message on LocalKart');
 
   it('emails the offline receiver once per unread conversation', async () => {

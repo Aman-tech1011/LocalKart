@@ -70,6 +70,24 @@ const createSocketServer = (httpServer) => {
 
   socketServer.on('connection', (socket) => {
     socket.join(`user:${socket.user._id}`);
+
+    // Typing indicator: ephemeral, never stored. The sender identity
+    // comes from the authenticated socket, never from the payload, and
+    // a per-socket throttle keeps a noisy client from flooding rooms.
+    let lastTypingAt = 0;
+    socket.on('typing', (payload) => {
+      const now = Date.now();
+      if (now - lastTypingAt < 500) return;
+      lastTypingAt = now;
+      const receiver = String(payload?.receiver || '');
+      const product = String(payload?.product || '');
+      if (!/^[a-f\d]{24}$/i.test(receiver) || !/^[a-f\d]{24}$/i.test(product)) return;
+      if (receiver === String(socket.user._id)) return;
+      socketServer.to(`user:${receiver}`).emit('typing', {
+        sender: String(socket.user._id),
+        product,
+      });
+    });
   });
 
   return socketServer;
