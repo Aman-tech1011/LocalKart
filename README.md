@@ -50,6 +50,7 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 - **120 demo listings** — 10 in each category, plus 10 demo sellers (seed with `npm run seed:demo`)
 - **Real listings first** — each real listing replaces one demo listing from the same category; categories without real listings keep their demo products
 - **Auto-refresh** — listings refresh every 15 seconds and when the browser tab gets focus
+- **Similar listings** — every product page ends with up to 8 recommendations (`GET /api/products/:id/similar`): same category, still active, same campus first, closest price first, real listings before demo ones
 - **Purchase history** — the dashboard lists everything you bought or asked to buy (`GET /api/users/me/purchases`, login required), each marked Purchased or Waiting for seller, with links to the item (review it after a completed sale) and the seller profile
 - **Paginated listings API** — `GET /api/products` returns one page at a time (`?limit=` default 50, max 100, `?offset=` default 0; invalid values answer 400), the body stays a plain array, and an `X-Has-More: true/false` header says whether another page exists; the homepage and Buy page load further pages with "Load more listings". Each page is cached separately in Redis when configured. Filters compose with pagination: `?search=`, `?category=`, `?minPrice=`/`?maxPrice=`, `?college=`, and `?sort=newest|price_asc|price_desc` (default `newest`; an unknown sort answers 400). Changing any filter in the UI resets back to the first page
 

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import api from '../api/axios';
 import MarketplaceImage from '../components/MarketplaceImage';
 import StarRating from '../components/StarRating';
+import ProductCard from '../components/ProductCard';
 import { useAuth } from '../context/AuthContext';
 
 const formatPrice = (price) => `₹${Number(price || 0).toLocaleString('en-IN')}`;
@@ -20,6 +21,7 @@ export default function ProductPage() {
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
   const [reviewState, setReviewState] = useState('');
+  const [similar, setSimilar] = useState([]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -43,6 +45,21 @@ export default function ProductPage() {
       isCurrent = false;
     };
   }, [productId, user?.college]);
+
+  useEffect(() => {
+    let isCurrent = true;
+    setSimilar([]);
+    api.get(`/products/${productId}/similar`)
+      .then((response) => {
+        if (isCurrent) setSimilar(Array.isArray(response.data) ? response.data : []);
+      })
+      .catch(() => {
+        // Recommendations are a bonus; never block the listing on them.
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [productId]);
 
   useEffect(() => {
     const userId = user?.id || user?._id;
@@ -227,6 +244,16 @@ export default function ProductPage() {
           <p className="meetup-note">After you and the seller finalize the deal, send a purchase request here. The seller will confirm the sale before the listing is marked sold. Arrange a safe campus meetup and payment directly; LocalKart does not process payments.</p>
         </section>
       </div>
+      {similar.length > 0 && (
+        <section className="similar-section" aria-label="Similar listings">
+          <h2>Similar listings</h2>
+          <div className="product-grid">
+            {similar.map((item) => (
+              <ProductCard key={item._id} product={item} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

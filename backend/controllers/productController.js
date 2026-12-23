@@ -521,10 +521,47 @@ const getMyPurchases = async (req, res) => {
   }
 };
 
+// Recommendations v1: active listings in the same category, same
+// campus first, closest price first, real listings before demo ones.
+const getSimilarProducts = async (req, res) => {
+  try {
+    const product = await Product.findById(req.params.id).select('category price college');
+    if (!product) return res.status(404).json({ message: 'Product not found' });
+
+    const candidates = await Product.find({
+      _id: { $ne: product._id },
+      category: product.category,
+      status: 'active',
+    })
+      .populate('seller', 'name college')
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    const sameCampusFirst = (item) => (
+      product.college && item.college
+      && item.college.toLowerCase() === product.college.toLowerCase() ? 0 : 1
+    );
+    const similar = candidates
+      .sort((a, b) => (
+        sameCampusFirst(a) - sameCampusFirst(b)
+        || Number(isDemoProduct(a)) - Number(isDemoProduct(b))
+        || Math.abs(a.price - product.price) - Math.abs(b.price - product.price)
+      ))
+      .slice(0, 8);
+
+    return res.status(200).json(similar);
+  } catch (error) {
+    if (error.name === 'CastError') return res.status(400).json({ message: 'Invalid product id' });
+    console.error('Similar products fetch failed:', error);
+    return res.status(500).json({ message: 'Error fetching similar listings' });
+  }
+};
+
 module.exports = {
   createProduct,
   getProducts,
   getProductById,
+  getSimilarProducts,
   updateProduct,
   requestPurchase,
   confirmSale,

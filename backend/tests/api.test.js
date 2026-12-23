@@ -1036,6 +1036,48 @@ describe('purchase history', () => {
   });
 });
 
+
+describe('similar listings', () => {
+  let targetId;
+
+  beforeAll(async () => {
+    const User = mongoose.model('User');
+    const Product = mongoose.model('Product');
+    const seller = await User.create({
+      name: 'Similar Seller', email: 'similar-seller@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const target = await Product.create({
+      title: 'Similar Target', description: 'Base', category: 'Audio',
+      price: 1000, seller: seller._id, college: 'GLA',
+    });
+    targetId = String(target._id);
+    await Product.create([
+      { title: 'Similar Near', description: 'Near price', category: 'Audio', price: 1100, seller: seller._id, college: 'GLA' },
+      { title: 'Similar Far', description: 'Far price', category: 'Audio', price: 5000, seller: seller._id, college: 'GLA' },
+      { title: 'Similar Sold', description: 'Sold', category: 'Audio', price: 1050, seller: seller._id, college: 'GLA', status: 'sold' },
+      { title: 'Similar Other Category', description: 'Other', category: 'Books', price: 1000, seller: seller._id, college: 'GLA' },
+    ]);
+  });
+
+  it('returns same-category active listings, closest price first, without itself', async () => {
+    const response = await request(app).get(`/api/products/${targetId}/similar`);
+    expect(response.status).toBe(200);
+    const titles = response.body.map((item) => item.title);
+    expect(titles).not.toContain('Similar Target');
+    expect(titles).not.toContain('Similar Sold');
+    expect(titles).not.toContain('Similar Other Category');
+    expect(titles.indexOf('Similar Near')).toBeLessThan(titles.indexOf('Similar Far'));
+  });
+
+  it('404s for a missing product and 400s for a bad id', async () => {
+    const missing = await request(app).get('/api/products/64b64c2f4f1a2b3c4d5e6f70/similar');
+    expect(missing.status).toBe(404);
+    const bad = await request(app).get('/api/products/not-an-id/similar');
+    expect(bad.status).toBe(400);
+  });
+});
+
 describe('notifications', () => {
   let sellerAgent;
   let sellerCsrf;
