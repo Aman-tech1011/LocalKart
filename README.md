@@ -241,14 +241,13 @@ What Step 8a added is typecheck tooling plus typed API contracts:
   and the live API is caught by the tests, not by the compiler).
 - `frontend/src/vite-env.d.ts` (`vite/client` types).
 
-`npm run typecheck` is advisory for now: it is not wired into the
-build and not yet enforced by CI. The enforcement piece — two
-workflows, `typecheck.yml` (`npm run typecheck`) and `test.yml`
-(backend tests + frontend tests + `vite build`) on push/PR — is
-created via the GitHub web UI on the branch, because the push API
-rejects workflow paths. Until those workflows exist, run
-`npm run typecheck` by hand before opening a PR that touches the
-frontend.
+CI runs on every pull request: `typecheck.yml` (`npm run typecheck`),
+`test.yml` (backend tests + frontend tests + `vite build`), and
+`pr-review.yml`, which posts one auto-updated summary comment per PR
+(files changed, areas touched, review checklist). CodeRabbit
+(`.coderabbit.yaml`) adds a line-by-line AI review on top once its
+GitHub App is installed on the repo — free for public repos, no API
+key needed.
 
 ## 🌍 Production Deployment
 
