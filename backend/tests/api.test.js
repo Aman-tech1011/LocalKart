@@ -1127,3 +1127,59 @@ describe('notifications', () => {
     expect(after.body.unreadCount).toBe(0);
   });
 });
+
+describe('price drop alerts', () => {
+  let sellerAgent;
+  let sellerCsrf;
+  let saverAgent;
+  let productId;
+
+  beforeAll(async () => {
+    const User = mongoose.model('User');
+    const Product = mongoose.model('Product');
+    const seller = await User.create({
+      name: 'Drop Seller', email: 'drop-seller@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const product = await Product.create({
+      title: 'Drop Laptop', description: 'Watch the price', category: 'Laptops',
+      price: 20000, seller: seller._id, college: 'GLA',
+    });
+    productId = String(product._id);
+    const saver = await User.create({
+      name: 'Drop Saver', email: 'drop-saver@localkart.test',
+      password: 'Password@123', college: 'GLA', savedProducts: [product._id],
+    });
+    await User.create({
+      name: 'Drop Bystander', email: 'drop-bystander@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+
+    const { default: jwt } = await import('jsonwebtoken');
+    const sign = (user) => jwt.sign({ id: user._id, authVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const sellerCtx = await agentFor();
+    sellerAgent = sellerCtx.agent;
+    sellerCsrf = sellerCtx.csrfToken;
+    sellerAgent.set('Cookie', `lk_session=${sign(seller)}; lk_csrf=${sellerCsrf}`);
+    const saverCtx = await agentFor();
+    saverAgent = saverCtx.agent;
+    saverAgent.set('Cookie', `lk_session=${sign(saver)}; lk_csrf=${saverCtx.csrfToken}`);
+  });
+
+  it('notifies savers on a price drop, not on a rise or no change', async () => {
+    const setPrice = (price) => sellerAgent.put(`/api/products/${productId}`)
+      .set('X-CSRF-Token', sellerCsrf).send({ price });
+
+    expect((await setPrice(20000)).status).toBe(200);
+    expect((await setPrice(21000)).status).toBe(200);
+    let inbox = await saverAgent.get('/api/notifications');
+    expect(inbox.body.unreadCount).toBe(0);
+
+    expect((await setPrice(18000)).status).toBe(200);
+    inbox = await saverAgent.get('/api/notifications');
+    expect(inbox.body.unreadCount).toBe(1);
+    expect(inbox.body.notifications[0].type).toBe('price_drop');
+    expect(inbox.body.notifications[0].body).toContain('18,000');
+    expect(inbox.body.notifications[0].link).toBe(`/product/${productId}`);
+  });
+});

@@ -29,6 +29,7 @@ export default function SavedPage() {
   return (
     <section className="saved-page">
       <h1>Saved listings</h1>
+      <p>We will notify you here if the price of a saved listing drops.</p>
       {error && <p className="empty-state" role="alert">{error}</p>}
       {!error && products === null && (
         <p className="empty-state" role="status">Loading your saved listings…</p>

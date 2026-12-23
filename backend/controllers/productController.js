@@ -1,6 +1,7 @@
 const fs = require('fs/promises');
 const Product = require('../models/Product');
 const Message = require('../models/Message');
+const User = require('../models/User');
 const { cloudinary, hasCloudinaryConfig } = require('../config/cloudinary');
 const { sameCampus } = require('../utils/campus');
 const { createNotification } = require('../utils/notify');
@@ -303,6 +304,23 @@ const updateProduct = async (req, res) => {
     }).populate('seller', 'name college');
 
     await invalidateListingsCache();
+
+    // Price drop: everyone who saved this listing hears about it.
+    // Only a real decrease on a still-active listing counts.
+    const newPrice = Number(updates.price);
+    if (updates.price !== undefined && Number.isFinite(newPrice)
+      && newPrice < product.price && updatedProduct.status === 'active') {
+      const savers = await User.find({ savedProducts: product._id }).select('_id');
+      await Promise.all(savers.map((saver) => createNotification({
+        user: saver._id,
+        type: 'price_drop',
+        title: 'Price dropped on a saved item',
+        body: `"${updatedProduct.title}" is now ₹${newPrice.toLocaleString('en-IN')} (was ₹${product.price.toLocaleString('en-IN')}).`,
+        link: `/product/${product._id}`,
+        product: product._id,
+        actor: req.user._id,
+      })));
+    }
 
     res.status(200).json({ message: 'Product updated successfully', product: updatedProduct });
   } catch (error) {
