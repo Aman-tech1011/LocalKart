@@ -3145,3 +3145,41 @@ a {
     padding-right: 15px;
   }
 }
+
+/* Saved listings: heart toggle overlaid on the card image. */
+.product-card {
+  position: relative;
+}
+
+.save-button {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.save-button:hover {
+  border-color: var(--border-strong);
+}
+
+.save-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.save-button-active {
+  color: #e0245e;
+  border-color: #e0245e;
+}

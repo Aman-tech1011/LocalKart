@@ -12,7 +12,9 @@ const SellPage = lazy(() => import('./pages/SellPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const ProductPage = lazy(() => import('./pages/ProductPage'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage'));
+const SavedPage = lazy(() => import('./pages/SavedPage'));
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { SavedProvider } from './context/SavedContext';
 import './styles.css';
 
 function RequireAuth({ children }) {
@@ -45,6 +47,7 @@ function App() {
 
   return (
     <AuthProvider>
+      <SavedProvider>
       <BrowserRouter>
         <div className="app-shell">
           <Navbar />
@@ -57,6 +60,7 @@ function App() {
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/sell" element={<RequireAuth><SellPage /></RequireAuth>} />
                 <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
+                <Route path="/saved" element={<RequireAuth><SavedPage /></RequireAuth>} />
                 <Route path="/product/:productId" element={<ProductPage />} />
                 <Route path="/messages" element={<RequireAuth><MessagesPage /></RequireAuth>} />
                 <Route path="/messages/:productId" element={<RequireAuth><MessagesPage /></RequireAuth>} />
@@ -113,6 +117,7 @@ function App() {
           </footer>
         </div>
       </BrowserRouter>
+      </SavedProvider>
     </AuthProvider>
   );
 }

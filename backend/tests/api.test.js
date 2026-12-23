@@ -738,3 +738,64 @@ describe('otp email provider failure', () => {
     expect(retry.status).toBe(200);
   });
 });
+
+describe('saved listings', () => {
+  let buyer;
+  let productId;
+
+  beforeAll(async () => {
+    // Seed directly instead of registering: the auth IP rate limit is
+    // already spent by the earlier suites in this file.
+    const User = mongoose.model('User');
+    const Product = mongoose.model('Product');
+    const seller = await User.create({
+      name: 'Saved Seller', email: 'saved-seller@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const buyerUser = await User.create({
+      name: 'Saved Buyer', email: 'saved-buyer@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const product = await Product.create({
+      title: 'Saved Test Book', description: 'A book worth saving',
+      category: 'Books', price: 250, seller: seller._id, college: 'GLA',
+    });
+    productId = String(product._id);
+
+    const { default: jwt } = await import('jsonwebtoken');
+    const token = jwt.sign({ id: buyerUser._id, authVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    buyer = await agentFor();
+    buyer.agent.set('Cookie', `lk_session=${token}; lk_csrf=${buyer.csrfToken}`);
+  });
+
+  it('requires login to list, save and unsave', async () => {
+    expect((await request(app).get('/api/users/me/saved')).status).toBe(401);
+    const { agent, csrfToken } = await agentFor();
+    expect((await agent.post(`/api/users/me/saved/${productId}`).set('X-CSRF-Token', csrfToken)).status).toBe(401);
+    expect((await agent.delete(`/api/users/me/saved/${productId}`).set('X-CSRF-Token', csrfToken)).status).toBe(401);
+  });
+
+  it('saves idempotently, lists newest first, and unsaves idempotently', async () => {
+    const save = () => buyer.agent.post(`/api/users/me/saved/${productId}`).set('X-CSRF-Token', buyer.csrfToken);
+    expect((await save()).status).toBe(200);
+    expect((await save()).status).toBe(200);
+
+    const listed = await buyer.agent.get('/api/users/me/saved');
+    expect(listed.status).toBe(200);
+    expect(listed.body.map((product) => product._id)).toEqual([productId]);
+    expect(listed.body[0].seller.name).toBeTruthy();
+
+    const unsave = () => buyer.agent.delete(`/api/users/me/saved/${productId}`).set('X-CSRF-Token', buyer.csrfToken);
+    expect((await unsave()).status).toBe(200);
+    expect((await unsave()).status).toBe(200);
+    expect((await buyer.agent.get('/api/users/me/saved')).body).toEqual([]);
+  });
+
+  it('rejects a malformed id with 400 and a missing product with 404', async () => {
+    const bad = await buyer.agent.post('/api/users/me/saved/not-an-id').set('X-CSRF-Token', buyer.csrfToken);
+    expect(bad.status).toBe(400);
+    const missing = await buyer.agent.post(`/api/users/me/saved/${new mongoose.Types.ObjectId()}`)
+      .set('X-CSRF-Token', buyer.csrfToken);
+    expect(missing.status).toBe(404);
+  });
+});
