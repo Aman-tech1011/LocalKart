@@ -3,6 +3,7 @@ const {
   createProduct,
   getProducts,
   getProductById,
+  getSimilarProducts,
   updateProduct,
   requestPurchase,
   confirmSale,
@@ -19,6 +20,7 @@ router.route('/').get(getProducts).post(protect, upload.array('images', 5), vali
 router.route('/mine').get(protect, getMyProducts);
 router.post('/:id/purchase', protect, requestPurchase);
 router.post('/:id/confirm-sale', protect, confirmSale);
+router.get('/:id/similar', getSimilarProducts);
 router.route('/:id').get(getProductById).put(protect, updateProduct).delete(protect, deleteProduct);
 
 module.exports = router;
