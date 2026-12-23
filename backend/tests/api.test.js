@@ -130,11 +130,11 @@ describe('edit listing', () => {
       password: 'Password@123', college: 'GLA',
     });
     const product = await Product.create({
-      title: 'Old Title', description: 'Old description', category: 'Books',
+      title: 'Old Title', description: 'Old description', category: 'Others',
       price: 300, seller: owner._id, college: 'GLA',
     });
     const requested = await Product.create({
-      title: 'Requested Book', description: 'Buyer waiting', category: 'Books',
+      title: 'Requested Book', description: 'Buyer waiting', category: 'Others',
       price: 400, seller: owner._id, college: 'GLA',
       purchaseRequestedBy: stranger._id, purchaseRequestedAt: new Date(),
     });
