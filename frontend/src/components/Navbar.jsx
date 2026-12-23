@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { getSocket } from '../api/socket';
+import NotificationBell from './NotificationBell';
 
 const getId = (value) => String(value?._id || value?.id || value || '');
 
@@ -134,6 +135,7 @@ export default function Navbar() {
       <div className="nav-actions">
         <Link to={buyPath} className={`btn ${buyIsActive ? 'btn-primary' : 'btn-light'}`}>Buy</Link>
         <Link to={sellPath} className={`btn ${sellIsActive ? 'btn-primary' : 'btn-light'}`}>Sell</Link>
+        <NotificationBell />
         {user && (
           <div className="profile-menu" ref={profileRef}>
             <button

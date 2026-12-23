@@ -5,6 +5,7 @@ const User = require('../models/User');
 const mongoose = require('mongoose');
 
 const { sameCampus } = require('../utils/campus');
+const { upsertUnreadNotification } = require('../utils/notify');
 const { sendEmailViaBrevo } = require('../utils/email');
 const { cloudinary, hasCloudinaryConfig } = require('../config/cloudinary');
 
@@ -171,6 +172,16 @@ const sendMessage = async (req, res) => {
       io.to(`user:${receiver}`).emit('message:new', populatedMessage);
       io.to(`user:${req.user._id}`).emit('message:new', populatedMessage);
     }
+
+    await upsertUnreadNotification({
+      user: receiver,
+      type: 'message',
+      title: `New message from ${populatedMessage.sender.name}`,
+      body: `About "${listing.title}"`,
+      link: `/messages/${product}/${req.user._id}`,
+      product,
+      actor: req.user._id,
+    });
 
     // Email alert for an offline receiver — one per unread conversation,
     // fail-open: a Brevo failure never breaks the send.

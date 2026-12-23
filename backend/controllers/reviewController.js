@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const Review = require('../models/Review');
 const Product = require('../models/Product');
+const { createNotification } = require('../utils/notify');
 
 const createReview = async (req, res) => {
   try {
@@ -48,6 +49,16 @@ const createReview = async (req, res) => {
       product,
       rating: ratingValue,
       comment,
+    });
+
+    await createNotification({
+      user: reviewedUser,
+      type: 'review_received',
+      title: 'New review received',
+      body: `${req.user.name} rated you ${ratingValue} star${ratingValue === 1 ? '' : 's'} for "${productExists.title}".`,
+      link: `/seller/${reviewedUser}`,
+      product: productExists._id,
+      actor: req.user._id,
     });
 
     const reviews = await Review.find({ reviewedUser });
