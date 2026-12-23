@@ -3859,3 +3859,29 @@ a {
   margin: 4px 0;
   color: var(--muted);
 }
+
+/* Mobile polish: footer columns wrap instead of overflowing the page. */
+@media (max-width: 720px) {
+  .site-footer {
+    padding: 34px 20px 18px;
+  }
+
+  .footer-inner {
+    flex-wrap: wrap;
+    gap: 24px 20px;
+  }
+
+  .footer-brand {
+    flex: 1 1 100%;
+  }
+
+  .footer-column {
+    min-width: 0;
+    flex: 1 1 40%;
+  }
+
+  .footer-bottom {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
