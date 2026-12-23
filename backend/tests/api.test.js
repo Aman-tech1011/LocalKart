@@ -766,6 +766,84 @@ describe('otp email provider failure', () => {
   });
 });
 
+describe('seller profile and reviews', () => {
+  let seller;
+  let buyerAgent;
+  let buyerCsrf;
+  let soldProductId;
+  let activeProductId;
+
+  beforeAll(async () => {
+    // Seed directly: the auth IP rate limit is spent by earlier suites.
+    const User = mongoose.model('User');
+    const Product = mongoose.model('Product');
+    seller = await User.create({
+      name: 'Profile Seller', email: 'profile-seller@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const buyer = await User.create({
+      name: 'Profile Buyer', email: 'profile-buyer@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const sold = await Product.create({
+      title: 'Sold Cycle', description: 'Already sold', category: 'Cycles',
+      price: 3000, seller: seller._id, college: 'GLA',
+      status: 'sold', purchasedBy: buyer._id,
+    });
+    const active = await Product.create({
+      title: 'Active Book', description: 'Still for sale', category: 'Books',
+      price: 200, seller: seller._id, college: 'GLA',
+    });
+    soldProductId = String(sold._id);
+    activeProductId = String(active._id);
+
+    const { default: jwt } = await import('jsonwebtoken');
+    const token = jwt.sign({ id: buyer._id, authVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const ctx = await agentFor();
+    buyerAgent = ctx.agent;
+    buyerCsrf = ctx.csrfToken;
+    buyerAgent.set('Cookie', `lk_session=${token}; lk_csrf=${buyerCsrf}`);
+  });
+
+  it('serves a public profile with active listings only, no email or phone', async () => {
+    const res = await request(app).get(`/api/users/${seller._id}/profile`);
+    expect(res.status).toBe(200);
+    expect(res.body.user.name).toBe('Profile Seller');
+    expect(res.body.user.email).toBeUndefined();
+    expect(res.body.user.phone).toBeUndefined();
+    expect(res.body.listings.map((p) => p._id)).toEqual([activeProductId]);
+    expect(res.body.reviewCount).toBe(0);
+    expect(res.body.averageRating).toBeNull();
+  });
+
+  it('rejects a malformed profile id with 400 and a missing user with 404', async () => {
+    expect((await request(app).get('/api/users/not-an-id/profile')).status).toBe(400);
+    expect((await request(app).get(`/api/users/${new mongoose.Types.ObjectId()}/profile`)).status).toBe(404);
+  });
+
+  it('lets only the buyer of the sold item review the seller, once', async () => {
+    const review = (body) => buyerAgent.post('/api/reviews').set('X-CSRF-Token', buyerCsrf).send(body);
+
+    // Not sold yet / not the buyer of that sale.
+    expect((await review({ reviewedUser: seller._id, product: activeProductId, rating: 5 })).status).toBe(403);
+    // Wrong reviewed user.
+    expect((await review({ reviewedUser: new mongoose.Types.ObjectId(), product: soldProductId, rating: 5 })).status).toBe(400);
+
+    const created = await review({ reviewedUser: seller._id, product: soldProductId, rating: 4, comment: 'Smooth meetup' });
+    expect(created.status).toBe(201);
+    expect(created.body.averageRating).toBe(4);
+
+    // Second review for the same purchase is refused.
+    expect((await review({ reviewedUser: seller._id, product: soldProductId, rating: 5 })).status).toBe(409);
+
+    const profile = await request(app).get(`/api/users/${seller._id}/profile`);
+    expect(profile.body.reviewCount).toBe(1);
+    expect(profile.body.averageRating).toBe(4);
+    expect(profile.body.reviews[0].reviewer.name).toBe('Profile Buyer');
+    expect(profile.body.reviews[0].product.title).toBe('Sold Cycle');
+  });
+});
+
 describe('saved listings', () => {
   let buyer;
   let productId;
