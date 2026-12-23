@@ -32,6 +32,9 @@ export default function MessagesPage() {
   const [socketLive, setSocketLive] = useState(false);
   // Pagination: the chat opens on the newest 50; older pages load on
   // demand with "Load older messages".
+  const [otherTyping, setOtherTyping] = useState(false);
+  const typingTimeoutRef = useRef(null);
+  const lastTypingEmitRef = useRef(0);
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const chatRef = useRef(null);
@@ -162,14 +165,24 @@ export default function MessagesPage() {
           : message
       )));
     };
+    const onTyping = (payload) => {
+      if (!productId || getId(payload.product) !== productId) return;
+      if (getId(payload.sender) === getId(user)) return;
+      setOtherTyping(true);
+      window.clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = window.setTimeout(() => setOtherTyping(false), 3000);
+    };
     socket.on('message:new', onMessage);
     socket.on('message:read', onRead);
+    socket.on('typing', onTyping);
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     if (socket.connected) setSocketLive(true);
     return () => {
       socket.off('message:new', onMessage);
       socket.off('message:read', onRead);
+      socket.off('typing', onTyping);
+      window.clearTimeout(typingTimeoutRef.current);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
     };
@@ -424,6 +437,7 @@ export default function MessagesPage() {
             );
           })}
           {!messages.length && <p className="chat-empty">Say hello and ask the seller about this item or a campus meetup.</p>}
+          {otherTyping && <p className="chat-typing" role="status" aria-label="Typing"><span /><span /><span /></p>}
         </div>
 
         {blockedByMe ? (
@@ -453,7 +467,14 @@ export default function MessagesPage() {
               maxLength="2000"
               placeholder="Ask a question or arrange a meetup…"
               value={content}
-              onChange={(event) => setContent(event.target.value)}
+              onChange={(event) => {
+                setContent(event.target.value);
+                const now = Date.now();
+                if (otherId && productId && now - lastTypingEmitRef.current > 2000) {
+                  lastTypingEmitRef.current = now;
+                  getSocket().emit('typing', { receiver: otherId, product: productId });
+                }
+              }}
             />
             <button className="btn btn-primary" type="submit" disabled={sending || (!content.trim() && !imageFile)}>
               {sending ? 'Sending…' : 'Send message'}
