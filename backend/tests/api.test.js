@@ -217,6 +217,33 @@ describe('products', () => {
     }
   });
 
+  it('sorts products by price and newest first by default', async () => {
+    // Seeded Books are priced 100..104 in creation order.
+    const asc = await request(app).get('/api/products?category=Books&search=Test%20Book&sort=price_asc');
+    expect(asc.status).toBe(200);
+    expect(asc.body.map((p) => p.price)).toEqual([100, 101, 102, 103, 104]);
+
+    const desc = await request(app).get('/api/products?category=Books&search=Test%20Book&sort=price_desc');
+    expect(desc.status).toBe(200);
+    expect(desc.body.map((p) => p.price)).toEqual([104, 103, 102, 101, 100]);
+
+    const newest = await request(app).get('/api/products?category=Books&search=Test%20Book');
+    expect(newest.status).toBe(200);
+    expect(newest.body[0]._id).toBe(ids[4]);
+
+    // Sort composes with pagination: page 2 of price_asc continues
+    // the same order instead of restarting it.
+    const page2 = await request(app).get('/api/products?category=Books&search=Test%20Book&sort=price_asc&limit=2&offset=2');
+    expect(page2.status).toBe(200);
+    expect(page2.body.map((p) => p.price)).toEqual([102, 103]);
+    expect(page2.headers['x-has-more']).toBe('true');
+  });
+
+  it('rejects an unknown sort value', async () => {
+    const res = await request(app).get('/api/products?sort=cheapest');
+    expect(res.status).toBe(400);
+  });
+
   it('rejects creating a product with no title', async () => {
     const res = await seller.agent.post('/api/products')
       .set('X-CSRF-Token', csrfToken)

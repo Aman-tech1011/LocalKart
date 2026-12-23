@@ -3,7 +3,9 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import api from '../api/axios';
 import MarketplaceImage from '../components/MarketplaceImage';
 import ProductCard from '../components/ProductCard';
+import SortSelect from '../components/SortSelect';
 import { useAuth } from '../context/AuthContext';
+import useDebouncedValue from '../hooks/useDebouncedValue';
 
 const categories = [
   { name: 'Mobiles', icon: '📱' },
@@ -65,11 +67,41 @@ export default function HomePage() {
   const [selectedCategory, setSelectedCategory] = useState('');
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [maxPrice, setMaxPrice] = useState(null);
+  const [sort, setSort] = useState('newest');
+  const debouncedSearch = useDebouncedValue(search.trim());
+  const debouncedMaxPrice = useDebouncedValue(maxPrice);
+  // Slider ceiling only grows, so server-side price filtering never
+  // traps the user below a max they cannot raise again.
+  const [highestPrice, setHighestPrice] = useState(50000);
   const [loading, setLoading] = useState(true);
+  // Filter key the visible list was fetched with; lets the pending
+  // category scroll wait until results match the current filters.
+  const [appliedFilterKey, setAppliedFilterKey] = useState('');
   const [loadError, setLoadError] = useState('');
   const sellPath = user ? '/sell' : '/login?next=%2Fsell';
   const categoryRailRefs = useRef({});
   const pendingCategoryScrollRef = useRef('');
+
+  // Search, price and sort are applied by the server so results
+  // cover every listing, not just the pages already loaded.
+  // Category tiles stay navigation (scroll to that rail), so no
+  // category param is sent from here; Buy page filters by category.
+  const filterParams = {
+    ...(user?.college && !import.meta.env.VITE_CAMPUS_NAME ? { college: user.college } : {}),
+    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+    ...(debouncedMaxPrice !== null ? { maxPrice: debouncedMaxPrice } : {}),
+    ...(sort !== 'newest' ? { sort } : {}),
+  };
+  const filterKey = JSON.stringify(filterParams);
+  const filterParamsRef = useRef(filterParams);
+  filterParamsRef.current = filterParams;
+
+  const noteSeenListings = (page) => {
+    setHighestPrice((prev) => Math.max(
+      prev,
+      ...page.map((p) => Math.ceil((Number(p.price) || 0) / 500) * 500),
+    ));
+  };
 
   useEffect(() => {
     if (location.hash !== '#marketplace') return undefined;
@@ -84,23 +116,31 @@ export default function HomePage() {
   useEffect(() => {
     let isCurrent = true;
     let isFetching = false;
+    // First fetch after a filter change replaces the list (back to
+    // page 1); the 15s refresh after that merges page 1 with any
+    // extra pages loaded via "Load more".
+    let replaceNext = true;
     const fetchProducts = async () => {
       if (isFetching) return;
       isFetching = true;
 
       try {
         /** @type {import('axios').AxiosResponse<import('../types').ProductDTO[]>} */
-        const res = await api.get('/products', {
-          params: user?.college && !import.meta.env.VITE_CAMPUS_NAME ? { college: user.college } : undefined,
-        });
+        const res = await api.get('/products', { params: filterParamsRef.current });
         if (isCurrent) {
-          // The 15s refresh refetches page 1 only; keep any extra
-          // pages the user loaded with "Load more" appended after it.
           const page = res.data || [];
-          const pageIds = new Set(page.map((product) => product._id));
-          const extras = productsRef.current.filter((product) => !pageIds.has(product._id));
-          setProducts(removeDuplicateListings([...page, ...extras]));
-          if (!extras.length) setHasMore(res.headers?.['x-has-more'] === 'true');
+          noteSeenListings(page);
+          if (replaceNext) {
+            setAppliedFilterKey(filterKey);
+            setProducts(removeDuplicateListings(page));
+            setHasMore(res.headers?.['x-has-more'] === 'true');
+          } else {
+            const pageIds = new Set(page.map((product) => product._id));
+            const extras = productsRef.current.filter((product) => !pageIds.has(product._id));
+            setProducts(removeDuplicateListings([...page, ...extras]));
+            if (!extras.length) setHasMore(res.headers?.['x-has-more'] === 'true');
+          }
+          replaceNext = false;
           setLoadError('');
         }
       } catch (error) {
@@ -124,19 +164,19 @@ export default function HomePage() {
       window.clearInterval(refreshInterval);
       window.removeEventListener('focus', fetchProducts);
     };
-  }, [user?.college]);
+    // filterKey captures every filter value; filterParamsRef carries
+    // the same values into the fetch without retriggering the effect.
+  }, [filterKey]);
 
   const loadMore = async () => {
     setLoadingMore(true);
     try {
       /** @type {import('axios').AxiosResponse<import('../types').ProductDTO[]>} */
       const res = await api.get('/products', {
-        params: {
-          ...(user?.college && !import.meta.env.VITE_CAMPUS_NAME ? { college: user.college } : {}),
-          offset: productsRef.current.length,
-        },
+        params: { ...filterParamsRef.current, offset: productsRef.current.length },
       });
       const page = res.data || [];
+      noteSeenListings(page);
       setProducts((prev) => removeDuplicateListings([...prev, ...page]));
       setHasMore(res.headers?.['x-has-more'] === 'true');
     } catch (error) {
@@ -156,23 +196,20 @@ export default function HomePage() {
     }
   }, [searchParams]);
 
-  const maxAvailablePrice = useMemo(
-    () => Math.max(50000, ...products.map((product) => Math.ceil((Number(product.price) || 0) / 500) * 500)),
-    [products]
-  );
+  const maxAvailablePrice = highestPrice;
+  const filtersActive = Boolean(debouncedSearch || maxPrice !== null);
 
+  // The server already searched, price-filtered and sorted; only
+  // the demo-listings-last presentation stays client-side, and only
+  // for the default newest order so price sorts stay exact.
   const filteredProducts = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return products.filter((product) => {
-      const searchableText = `${product.title || ''} ${product.category || ''} ${product.description || ''} ${product.location || ''}`.toLowerCase();
-      return product.status === 'active'
-        && (!query || searchableText.includes(query))
-        && Number(product.price) <= (maxPrice ?? maxAvailablePrice);
-    }).sort((first, second) => {
+    const active = products.filter((product) => product.status === 'active');
+    if (sort !== 'newest') return active;
+    return [...active].sort((first, second) => {
       if (isDemoListing(first) !== isDemoListing(second)) return isDemoListing(first) ? 1 : -1;
-      return (Date.parse(second.createdAt) || 0) - (Date.parse(first.createdAt) || 0);
+      return 0;
     });
-  }, [search, maxPrice, maxAvailablePrice, products]);
+  }, [products, sort]);
 
   const categoryRails = useMemo(() => {
     const productsByCategory = new Map();
@@ -200,10 +237,12 @@ export default function HomePage() {
     if (categorySection) {
       categorySection.scrollIntoView({ behavior: 'smooth', block: 'start' });
       pendingCategoryScrollRef.current = '';
-    } else if (!loading) {
+    } else if (!loading && appliedFilterKey === filterKey && search.trim() === debouncedSearch) {
+      // Give up only once no debounce or refetch is still pending;
+      // before that the rail simply has not returned yet.
       pendingCategoryScrollRef.current = '';
     }
-  }, [categoryRails, loading, selectedCategory]);
+  }, [categoryRails, loading, appliedFilterKey, filterKey, selectedCategory, search, debouncedSearch]);
 
   const handleCategoryClick = (categoryName) => {
     const categorySection = document.getElementById(getCategoryId(categoryName));
@@ -361,6 +400,7 @@ export default function HomePage() {
               onChange={(e) => setMaxPrice(Number(e.target.value))}
             />
           </label>
+          <SortSelect id="home-sort" value={sort} onChange={setSort} />
         </div>
 
         {loading ? (
@@ -396,7 +436,7 @@ export default function HomePage() {
             ))}
           </div>
         ) : (
-          <div className="empty-state">{products.length ? 'No items match your filters.' : 'No live items yet. Be the first to list something for your campus.'}</div>
+          <div className="empty-state">{filtersActive ? 'No items match your filters.' : 'No live items yet. Be the first to list something for your campus.'}</div>
         )}
 
         {hasMore && !loading && !loadError && (

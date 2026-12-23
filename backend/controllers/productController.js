@@ -143,9 +143,17 @@ const createProduct = async (req, res) => {
 };
 
 // Offset pagination params: `limit` (default 50, max 100) + `offset`
-// (default 0) — same limits as message pagination. Returns
-// { limit, offset } or { error } for a 400. Kept out of getProducts
-// so that function stays under Sonar's complexity limit.
+// (default 0) — same limits as message pagination — plus `sort`
+// (newest | price_asc | price_desc, default newest). Returns
+// { limit, offset, sort } or { error } for a 400. Kept out of
+// getProducts so that function stays under Sonar's complexity limit.
+// _id breaks ties in every order so pages are stable.
+const PRODUCT_SORTS = {
+  newest: { createdAt: -1, _id: -1 },
+  price_asc: { price: 1, _id: 1 },
+  price_desc: { price: -1, _id: -1 },
+};
+
 const parseProductPage = (query) => {
   let limit = 50;
   if (query.limit !== undefined) {
@@ -161,13 +169,17 @@ const parseProductPage = (query) => {
       return { error: 'Offset must be a non-negative integer' };
     }
   }
-  return { limit, offset };
+  const sort = query.sort === undefined ? 'newest' : query.sort;
+  if (!Object.hasOwn(PRODUCT_SORTS, sort)) {
+    return { error: 'Sort must be one of newest, price_asc, price_desc' };
+  }
+  return { limit, offset, sort };
 };
 
 const getProducts = async (req, res) => {
   try {
     const { category, minPrice, maxPrice, search, status } = req.query;
-    const { limit, offset, error } = parseProductPage(req.query);
+    const { limit, offset, sort, error } = parseProductPage(req.query);
     if (error) return res.status(400).json({ message: error });
     const filter = { status: status === 'sold' ? 'sold' : 'active' };
     const requestedCampus = typeof req.query.college === 'string' ? req.query.college.trim() : '';
@@ -195,7 +207,7 @@ const getProducts = async (req, res) => {
     // no page in the key) can never be served for a paged request.
     const cacheQuery = {
       category, minPrice, maxPrice, search, status: filter.status, college: campusName,
-      limit: String(limit), offset: String(offset),
+      limit: String(limit), offset: String(offset), sort,
     };
     const cached = await getCachedListings(cacheQuery);
     if (cached.hit) {
@@ -208,10 +220,10 @@ const getProducts = async (req, res) => {
     if (replacedDemoIds.length) filter._id = { $nin: replacedDemoIds };
 
     // One extra row probes whether another page exists, so no count
-    // query is needed. _id breaks createdAt ties so pages are stable.
+    // query is needed.
     const rows = await Product.find(filter)
       .populate('seller', 'name college')
-      .sort({ createdAt: -1, _id: -1 })
+      .sort(PRODUCT_SORTS[sort])
       .skip(offset)
       .limit(limit + 1);
     const hasMore = rows.length > limit;

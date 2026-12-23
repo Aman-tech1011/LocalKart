@@ -65,7 +65,19 @@ const renderHomePage = async (listings = products, initialEntry = '/') => {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
-  vi.mocked(api.get).mockResolvedValue({ data: listings });
+  // Mirror the server: search, maxPrice and sort arrive as query
+  // params and are applied before the page comes back.
+  vi.mocked(api.get).mockImplementation(async (url, { params = {} } = {}) => {
+    let data = listings;
+    if (params.search) {
+      const term = params.search.toLowerCase();
+      data = data.filter((p) => `${p.title} ${p.category} ${p.description}`.toLowerCase().includes(term));
+    }
+    if (params.maxPrice) data = data.filter((p) => p.price <= params.maxPrice);
+    if (params.sort === 'price_asc') data = [...data].sort((a, b) => a.price - b.price);
+    if (params.sort === 'price_desc') data = [...data].sort((a, b) => b.price - a.price);
+    return { data, headers: {} };
+  });
 
   await act(async () => {
     root.render(
@@ -81,9 +93,12 @@ describe('homepage product browser', () => {
   beforeEach(() => {
     window.IS_REACT_ACT_ENVIRONMENT = true;
     HTMLElement.prototype.scrollIntoView = vi.fn();
+    // Search/price inputs debounce for 300ms before querying.
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     if (root) act(() => root.unmount());
     container?.remove();
     delete HTMLElement.prototype.scrollIntoView;
@@ -130,7 +145,9 @@ describe('homepage product browser', () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(priceRange, '1500');
       priceRange.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    await act(async () => { vi.advanceTimersByTime(300); });
 
+    expect(api.get).toHaveBeenCalledWith('/products', { params: { maxPrice: 1500 } });
     expect(container.querySelectorAll('.category-product-rail')).toHaveLength(1);
     expect(container.querySelector('.category-product-rail h3').textContent).toContain('Data Structures Textbook');
   });
@@ -142,9 +159,29 @@ describe('homepage product browser', () => {
     const booksTile = [...container.querySelectorAll('.category-tile')]
       .find((tile) => tile.textContent.includes('Books'));
     act(() => booksTile.click());
+    // Clearing the search debounces before the unfiltered refetch.
+    await act(async () => { vi.advanceTimersByTime(300); });
 
     expect(container.querySelector('#category-books')).toBeTruthy();
     expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('sends the sort choice to the server and keeps its order', async () => {
+    await renderHomePage();
+
+    const sortSelect = container.querySelector('#home-sort');
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sortSelect, 'price_asc');
+      sortSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await act(async () => {});
+
+    expect(api.get).toHaveBeenCalledWith('/products', { params: { sort: 'price_asc' } });
+    const audioTitles = [...container.querySelectorAll('[aria-label="Audio listings"] .product-card-rail h3')]
+      .map((heading) => heading.textContent);
+    // Cheapest first, exactly as the server ordered it (no
+    // demo-listings-last reshuffle under a price sort).
+    expect(audioTitles).toEqual(['Realme Buds T310', 'Wireless Headphones']);
   });
 
   it('scrolls each category rail independently from its arrow controls', async () => {
