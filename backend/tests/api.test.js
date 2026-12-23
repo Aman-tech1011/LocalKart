@@ -905,6 +905,66 @@ describe('saved listings', () => {
   });
 });
 
+describe('purchase history', () => {
+  let buyerAgent;
+  let boughtId;
+  let requestedId;
+
+  beforeAll(async () => {
+    const User = mongoose.model('User');
+    const Product = mongoose.model('Product');
+    const seller = await User.create({
+      name: 'History Seller', email: 'history-seller@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const buyer = await User.create({
+      name: 'History Buyer', email: 'history-buyer@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const other = await User.create({
+      name: 'History Other', email: 'history-other@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const bought = await Product.create({
+      title: 'Bought Phone', description: 'Done deal', category: 'Mobiles',
+      price: 8000, seller: seller._id, college: 'GLA',
+      status: 'sold', purchasedBy: buyer._id,
+    });
+    const requested = await Product.create({
+      title: 'Requested Laptop', description: 'Waiting', category: 'Laptops',
+      price: 30000, seller: seller._id, college: 'GLA',
+      purchaseRequestedBy: buyer._id, purchaseRequestedAt: new Date(),
+    });
+    await Product.create({
+      title: 'Someone Elses Buy', description: 'Not mine', category: 'Audio',
+      price: 900, seller: seller._id, college: 'GLA',
+      status: 'sold', purchasedBy: other._id,
+    });
+    boughtId = String(bought._id);
+    requestedId = String(requested._id);
+
+    const { default: jwt } = await import('jsonwebtoken');
+    const token = jwt.sign({ id: buyer._id, authVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const ctx = await agentFor();
+    buyerAgent = ctx.agent;
+    buyerAgent.set('Cookie', `lk_session=${token}; lk_csrf=${ctx.csrfToken}`);
+  });
+
+  it('requires login', async () => {
+    expect((await request(app).get('/api/users/me/purchases')).status).toBe(401);
+  });
+
+  it('lists only my purchases with their state and seller name', async () => {
+    const res = await buyerAgent.get('/api/users/me/purchases');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(2);
+    const byId = Object.fromEntries(res.body.map((p) => [p._id, p]));
+    expect(byId[boughtId].purchaseState).toBe('purchased');
+    expect(byId[requestedId].purchaseState).toBe('requested');
+    expect(byId[boughtId].seller.name).toBe('History Seller');
+  });
+});
+
 describe('edit listing', () => {
   let ownerAgent;
   let ownerCsrf;

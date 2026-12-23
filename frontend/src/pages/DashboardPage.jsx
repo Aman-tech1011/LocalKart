@@ -90,6 +90,7 @@ function EditListingForm({ product, onSave, onCancel }) {
 export default function DashboardPage() {
   const location = useLocation();
   const [products, setProducts] = useState([]);
+  const [purchases, setPurchases] = useState([]);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -100,11 +101,13 @@ export default function DashboardPage() {
   const loadDashboard = useCallback(async () => {
     try {
       /** @type {[import('axios').AxiosResponse<import('../types').ProductDTO[]>, import('axios').AxiosResponse<import('../types').MessageDTO[]>]} */
-      const [productResponse, messageResponse] = await Promise.all([
+      const [productResponse, purchaseResponse, messageResponse] = await Promise.all([
         api.get('/products/mine'),
+        api.get('/users/me/purchases'),
         api.get('/messages'),
       ]);
       setProducts(productResponse.data);
+      setPurchases(purchaseResponse.data);
       setMessages(messageResponse.data);
       setError('');
     } catch (requestError) {
@@ -272,6 +275,54 @@ export default function DashboardPage() {
             <h3>Your first listing is one step away</h3>
             <p>Post a book, phone, laptop, cycle or anything useful to another student.</p>
             <Link className="btn btn-primary" to="/sell">Sell</Link>
+          </div>
+        )}
+      </section>
+
+      <section className="dashboard-listings">
+        <div className="section-heading">
+          <div><p className="eyebrow">Your buys</p><h2>My purchases</h2></div>
+          <Link className="text-link" to="/buy">Browse listings →</Link>
+        </div>
+
+        {purchases.length ? (
+          <div className="seller-listings">
+            {purchases.map((product) => (
+              <article className="seller-listing" key={product._id}>
+                <MarketplaceImage
+                  src={product.images?.[0]}
+                  alt={product.title}
+                  category={product.category}
+                  title={product.title}
+                  className="seller-listing-placeholder"
+                />
+                <div className="seller-listing-copy">
+                  <span className={`status-chip ${product.purchaseState === 'purchased' ? 'sold' : ''}`}>
+                    {product.purchaseState === 'purchased' ? 'Purchased' : 'Waiting for seller'}
+                  </span>
+                  <h3><Link to={`/product/${product._id}`}>{product.title}</Link></h3>
+                  <p>
+                    {product.category} · from {product.seller?.name || 'a student seller'}
+                    {' · '}{new Date(product.updatedAt).toLocaleDateString()}
+                  </p>
+                  <strong>{formatPrice(product.price)}</strong>
+                </div>
+                <div className="seller-listing-actions">
+                  <Link className="btn btn-light" to={`/product/${product._id}`}>
+                    {product.purchaseState === 'purchased' ? 'View / review' : 'View'}
+                  </Link>
+                  {product.seller?._id && (
+                    <Link className="btn btn-light" to={`/seller/${product.seller._id}`}>Seller</Link>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state">
+            <h3>Nothing bought yet</h3>
+            <p>Items you buy or request will show up here with their status.</p>
+            <Link className="btn btn-primary" to="/buy">Browse listings</Link>
           </div>
         )}
       </section>

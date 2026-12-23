@@ -455,6 +455,33 @@ const getMyProducts = async (req, res) => {
   }
 };
 
+// Everything the signed-in user has bought or asked to buy, newest
+// activity first. Each item carries a plain state for the UI:
+// 'purchased' once the seller confirmed, 'requested' while waiting.
+const getMyPurchases = async (req, res) => {
+  try {
+    const products = await Product.find({
+      $or: [{ purchasedBy: req.user._id }, { purchaseRequestedBy: req.user._id }],
+    })
+      .populate('seller', 'name college')
+      .sort({ updatedAt: -1 })
+      .limit(50)
+      .lean();
+
+    const purchases = products.map((product) => ({
+      ...product,
+      purchaseState: String(product.purchasedBy || '') === String(req.user._id)
+        ? 'purchased'
+        : 'requested',
+    }));
+
+    res.status(200).json(purchases);
+  } catch (error) {
+    console.error('Purchase history fetch failed:', error);
+    res.status(500).json({ message: 'Error fetching your purchases' });
+  }
+};
+
 module.exports = {
   createProduct,
   getProducts,
@@ -464,4 +491,5 @@ module.exports = {
   confirmSale,
   deleteProduct,
   getMyProducts,
+  getMyPurchases,
 };
