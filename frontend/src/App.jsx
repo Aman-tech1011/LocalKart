@@ -14,6 +14,7 @@ const ProductPage = lazy(() => import('./pages/ProductPage'));
 const MessagesPage = lazy(() => import('./pages/MessagesPage'));
 const SellerPage = lazy(() => import('./pages/SellerPage'));
 const SavedPage = lazy(() => import('./pages/SavedPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SavedProvider } from './context/SavedContext';
 import './styles.css';
@@ -62,6 +63,7 @@ function App() {
                 <Route path="/sell" element={<RequireAuth><SellPage /></RequireAuth>} />
                 <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
                 <Route path="/saved" element={<RequireAuth><SavedPage /></RequireAuth>} />
+                <Route path="/admin" element={<RequireAuth><AdminPage /></RequireAuth>} />
                 <Route path="/product/:productId" element={<ProductPage />} />
                 <Route path="/seller/:userId" element={<SellerPage />} />
                 <Route path="/messages" element={<RequireAuth><MessagesPage /></RequireAuth>} />
@@ -74,7 +76,7 @@ function App() {
             <div className="footer-inner">
               <div className="footer-brand">
                 <div className="brand-wrap">
-                  <div className="brand-badge">L</div>
+                  <img className="brand-logo" src="/logo.png" alt="" aria-hidden="true" />
                   <span className="brand-name">LocalKart</span>
                 </div>
                 <p>
@@ -104,11 +106,11 @@ function App() {
               </div>
 
               <div className="footer-column">
-                <h3>Support</h3>
-                <Link to="/">Help center</Link>
-                <Link to="/">Safety</Link>
-                <Link to="/">Community rules</Link>
-                <Link to="/">Contact us</Link>
+                <h3>Your campus</h3>
+                <Link to="/saved">Saved listings</Link>
+                <Link to="/sell">Sell an item</Link>
+                <Link to="/buy">Browse listings</Link>
+                <Link to="/login">Join LocalKart</Link>
               </div>
             </div>
 

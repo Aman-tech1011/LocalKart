@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import './SignInCard.css';
 
@@ -16,6 +16,8 @@ export default function SignInCard({
   message,
   onToggleMode,
 }) {
+  const [showPassword, setShowPassword] = useState(false);
+
   return (
     <div className="signin-page">
       <div className="signin-card">
@@ -23,7 +25,7 @@ export default function SignInCard({
           <img src="/logo.png" alt="LocalKart logo" />
         </div>
         <h2 className="signin-title">LocalKart</h2>
-        <form className="signin-form" onSubmit={onSubmit}>
+        <form className="signin-form" onSubmit={onSubmit} autoComplete="off">
           <div className="signin-fields">
             {isRegister && (
               <>
@@ -31,7 +33,7 @@ export default function SignInCard({
                   placeholder="Full name"
                   type="text"
                   name="name"
-                  autoComplete="name"
+                  autoComplete="off"
                   value={formData.name}
                   onChange={onChange}
                   required
@@ -40,7 +42,7 @@ export default function SignInCard({
                   placeholder="College"
                   type="text"
                   name="college"
-                  autoComplete="organization"
+                  autoComplete="off"
                   value={formData.college}
                   onChange={onChange}
                   required
@@ -51,20 +53,43 @@ export default function SignInCard({
               placeholder="Email"
               type="email"
               name="email"
-              autoComplete="email"
+              autoComplete="off"
               value={formData.email}
               onChange={onChange}
               required
             />
-            <input
-              placeholder="Password"
-              type="password"
-              name="password"
-              autoComplete={isRegister ? 'new-password' : 'current-password'}
-              value={formData.password}
-              onChange={onChange}
-              required
-            />
+            <div className="signin-password">
+              <input
+                placeholder="Password"
+                type={showPassword ? 'text' : 'password'}
+                name="password"
+                autoComplete={isRegister ? 'new-password' : 'off'}
+                value={formData.password}
+                onChange={onChange}
+                required
+              />
+              <button
+                type="button"
+                className="signin-eye"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((current) => !current)}
+              >
+                {showPassword ? (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                    <path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                    <line x1="2" x2="22" y1="2" y2="22" />
+                  </svg>
+                ) : (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+            </div>
             {message && <div className="signin-error" role="alert">{message}</div>}
           </div>
           <hr className="signin-divider" />

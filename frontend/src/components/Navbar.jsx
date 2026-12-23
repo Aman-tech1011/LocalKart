@@ -161,6 +161,9 @@ export default function Navbar() {
                   </div>
                 </div>
                 <Link role="menuitem" to="/dashboard" onClick={() => setProfileOpen(false)}>My dashboard</Link>
+                {user.role === 'admin' && (
+                  <Link role="menuitem" to="/admin" onClick={() => setProfileOpen(false)}>Admin dashboard</Link>
+                )}
                 <Link role="menuitem" to="/saved" onClick={() => setProfileOpen(false)}>Saved listings</Link>
                 <Link role="menuitem" to="/messages" onClick={() => setProfileOpen(false)}>
                   Messages
