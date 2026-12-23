@@ -42,11 +42,11 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 ### 🛍️ Marketplace
 - **Browse live listings** — search, category and price filters plus sorting (newest, price low→high, price high→low) run on the server, so results cover every listing, not just the pages already loaded
 - **12 categories** — Mobiles, Laptops, Audio, Books, Cycles, and 7 more
+- **Saved listings** — signed-in students tap the heart on any listing card to save it for later; saved listings live under Profile → Saved listings (`/saved`), most recently saved first. API: `GET /api/users/me/saved`, `POST /api/users/me/saved/:productId`, `DELETE /api/users/me/saved/:productId` (save/unsave are idempotent; malformed id → 400, missing product → 404, logged out → 401)
 - **Category rails** — the homepage shows a separate horizontal rail for each category
 - **120 demo listings** — 10 in each category, plus 10 demo sellers (seed with `npm run seed:demo`)
 - **Real listings first** — each real listing replaces one demo listing from the same category; categories without real listings keep their demo products
 - **Auto-refresh** — listings refresh every 15 seconds and when the browser tab gets focus
-- **Saved listings** — signed-in students tap the heart on any listing card to save it for later; saved listings live under Profile → Saved listings (`/saved`), most recently saved first. API: `GET /api/users/me/saved`, `POST /api/users/me/saved/:productId`, `DELETE /api/users/me/saved/:productId` (save/unsave are idempotent; malformed id → 400, missing product → 404, logged out → 401)
 - **Paginated listings API** — `GET /api/products` returns one page at a time (`?limit=` default 50, max 100, `?offset=` default 0; invalid values answer 400), the body stays a plain array, and an `X-Has-More: true/false` header says whether another page exists; the homepage and Buy page load further pages with "Load more listings". Each page is cached separately in Redis when configured. Filters compose with pagination: `?search=`, `?category=`, `?minPrice=`/`?maxPrice=`, `?college=`, and `?sort=newest|price_asc|price_desc` (default `newest`; an unknown sort answers 400). Changing any filter in the UI resets back to the first page
 
 ### 🔐 Auth & Security
