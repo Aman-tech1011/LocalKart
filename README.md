@@ -42,6 +42,7 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 ### 🛍️ Marketplace
 - **Browse live listings** — search, category and price filters plus sorting (newest, price low→high, price high→low) run on the server, so results cover every listing, not just the pages already loaded
 - **12 categories** — Mobiles, Laptops, Audio, Books, Cycles, and 7 more
+- **Edit listings** — sellers edit title, description, category, price, condition and meetup area inline from the dashboard (`PUT /api/products/:id`, owner only). While a purchase request is pending, detail edits are refused (409) so the agreed deal cannot change under the buyer
 - **Saved listings** — signed-in students tap the heart on any listing card to save it for later; saved listings live under Profile → Saved listings (`/saved`), most recently saved first. API: `GET /api/users/me/saved`, `POST /api/users/me/saved/:productId`, `DELETE /api/users/me/saved/:productId` (save/unsave are idempotent; malformed id → 400, missing product → 404, logged out → 401)
 - **Category rails** — the homepage shows a separate horizontal rail for each category
 - **120 demo listings** — 10 in each category, plus 10 demo sellers (seed with `npm run seed:demo`)

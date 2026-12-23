@@ -281,6 +281,16 @@ const updateProduct = async (req, res) => {
         .filter((field) => req.body[field] !== undefined)
         .map((field) => [field, req.body[field]])
     );
+    // A buyer has already agreed to the listed details; changing them
+    // mid-sale would be a bait-and-switch. Status changes (confirming
+    // or relisting) stay allowed.
+    const editsDetails = ['title', 'description', 'category', 'price', 'condition', 'location']
+      .some((field) => updates[field] !== undefined && String(updates[field]) !== String(product[field]));
+    if (product.purchaseRequestedBy && editsDetails) {
+      return res.status(409).json({
+        message: 'A buyer has requested this item. Confirm or relist it before editing the details.',
+      });
+    }
     if (updates.status === 'active') {
       updates.purchasedBy = null;
       updates.purchaseRequestedBy = null;

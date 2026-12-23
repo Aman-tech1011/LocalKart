@@ -3202,3 +3202,46 @@ a {
   color: #e0245e;
   border-color: #e0245e;
 }
+
+/* Inline edit form on the dashboard. */
+.edit-listing-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.edit-listing-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.edit-listing-form input,
+.edit-listing-form select,
+.edit-listing-form textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+
+.edit-listing-description {
+  grid-column: 1 / -1;
+}
+
+.edit-listing-actions {
+  display: flex;
+  gap: 10px;
+  grid-column: 1 / -1;
+}
+
+.seller-listing {
+  flex-wrap: wrap;
+}
