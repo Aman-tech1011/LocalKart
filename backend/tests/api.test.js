@@ -151,6 +151,61 @@ describe('ai listing draft', () => {
   });
 });
 
+describe('admin dashboard', () => {
+  it('blocks students and lets admins read stats, resolve reports and remove listings', async () => {
+    const User = mongoose.model('User');
+    const Product = mongoose.model('Product');
+    const Report = mongoose.model('Report');
+    const admin = await User.create({
+      name: 'Admin One', email: 'admin-one@localkart.test',
+      password: 'not-a-real-password', college: 'GLA', role: 'admin',
+    });
+    const student = await User.create({
+      name: 'Plain Student', email: 'plain-student@localkart.test',
+      password: 'not-a-real-password', college: 'GLA',
+    });
+    const listing = await Product.create({
+      title: 'Spam Listing', description: 'spam', category: 'Others',
+      price: 10, seller: student._id, college: 'GLA',
+    });
+    const report = await Report.create({
+      reporter: admin._id, reportedUser: student._id,
+      reason: 'spam', product: listing._id,
+    });
+
+    const { default: jwt } = await import('jsonwebtoken');
+    const sign = (user) => jwt.sign({ id: user._id, authVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const { agent, csrfToken } = await agentFor();
+    const asStudent = `lk_session=${sign(student)}; lk_csrf=${csrfToken}`;
+    const asAdmin = `lk_session=${sign(admin)}; lk_csrf=${csrfToken}`;
+
+    const blocked = await agent.get('/api/admin/stats').set('Cookie', asStudent);
+    expect(blocked.status).toBe(403);
+
+    const stats = await agent.get('/api/admin/stats').set('Cookie', asAdmin);
+    expect(stats.status).toBe(200);
+    expect(stats.body.openReports).toBeGreaterThanOrEqual(1);
+
+    const reports = await agent.get('/api/admin/reports').set('Cookie', asAdmin);
+    expect(reports.status).toBe(200);
+    expect(reports.body.reports.some((item) => String(item._id) === String(report._id))).toBe(true);
+
+    const removed = await agent
+      .delete(`/api/admin/products/${listing._id}`)
+      .set('Cookie', asAdmin)
+      .set('x-csrf-token', csrfToken);
+    expect(removed.status).toBe(200);
+    expect(await Product.findById(listing._id)).toBeNull();
+
+    const resolved = await agent
+      .patch(`/api/admin/reports/${report._id}/resolve`)
+      .set('Cookie', asAdmin)
+      .set('x-csrf-token', csrfToken);
+    expect(resolved.status).toBe(200);
+    expect(resolved.body.report.status).toBe('resolved');
+  });
+});
+
 describe('edit listing', () => {
   let ownerAgent;
   let ownerCsrf;
