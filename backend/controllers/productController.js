@@ -3,6 +3,7 @@ const Product = require('../models/Product');
 const Message = require('../models/Message');
 const { cloudinary, hasCloudinaryConfig } = require('../config/cloudinary');
 const { sameCampus } = require('../utils/campus');
+const { createNotification } = require('../utils/notify');
 const {
   getCachedListings, setCachedListings, invalidateListingsCache, isRedisConfigured,
 } = require('../utils/redis');
@@ -362,6 +363,16 @@ const requestPurchase = async (req, res) => {
       throw error;
     }
 
+    await createNotification({
+      user: listing.seller,
+      type: 'purchase_request',
+      title: 'Purchase request received',
+      body: `${req.user.name} says they bought "${listing.title}". Confirm the sale from your dashboard.`,
+      link: '/dashboard',
+      product: listing._id,
+      actor: req.user._id,
+    });
+
     res.status(200).json({
       message: 'Purchase request sent. The listing will remain available until the seller confirms the sale.',
       product: requestedListing,
@@ -414,6 +425,16 @@ const confirmSale = async (req, res) => {
       );
       throw error;
     }
+
+    await createNotification({
+      user: buyerId,
+      type: 'sale_confirmed',
+      title: 'Sale confirmed',
+      body: `"${listing.title}" is yours. You can review the seller from the listing page.`,
+      link: `/product/${listing._id}`,
+      product: listing._id,
+      actor: req.user._id,
+    });
 
     res.status(200).json({ message: 'Sale confirmed. The listing is now sold.', product: soldListing });
   } catch (error) {

@@ -1035,3 +1035,95 @@ describe('purchase history', () => {
     expect(byId[boughtId].seller.name).toBe('History Seller');
   });
 });
+
+describe('notifications', () => {
+  let sellerAgent;
+  let sellerCsrf;
+  let buyerAgent;
+  let buyerCsrf;
+  let productId;
+
+  beforeAll(async () => {
+    const User = mongoose.model('User');
+    const Product = mongoose.model('Product');
+    const Message = mongoose.model('Message');
+    const seller = await User.create({
+      name: 'Notify Seller', email: 'notify-seller@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const buyer = await User.create({
+      name: 'Notify Buyer', email: 'notify-buyer@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const product = await Product.create({
+      title: 'Notify Cycle', description: 'Bell test', category: 'Cycles',
+      price: 2500, seller: seller._id, college: 'GLA',
+    });
+    productId = String(product._id);
+    await Message.create({
+      sender: buyer._id, receiver: seller._id, product: product._id,
+      content: 'Is this available?',
+    });
+
+    const { default: jwt } = await import('jsonwebtoken');
+    const sign = (user) => jwt.sign({ id: user._id, authVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const sellerCtx = await agentFor();
+    sellerAgent = sellerCtx.agent;
+    sellerCsrf = sellerCtx.csrfToken;
+    sellerAgent.set('Cookie', `lk_session=${sign(seller)}; lk_csrf=${sellerCsrf}`);
+    const buyerCtx = await agentFor();
+    buyerAgent = buyerCtx.agent;
+    buyerCsrf = buyerCtx.csrfToken;
+    buyerAgent.set('Cookie', `lk_session=${sign(buyer)}; lk_csrf=${buyerCsrf}`);
+  });
+
+  it('requires login', async () => {
+    expect((await request(app).get('/api/notifications')).status).toBe(401);
+  });
+
+  it('notifies seller on purchase request, buyer on confirm, seller on review', async () => {
+    const requested = await buyerAgent.post(`/api/products/${productId}/purchase`)
+      .set('X-CSRF-Token', buyerCsrf);
+    expect(requested.status).toBe(200);
+
+    let sellerInbox = await sellerAgent.get('/api/notifications');
+    expect(sellerInbox.body.unreadCount).toBe(1);
+    expect(sellerInbox.body.notifications[0].type).toBe('purchase_request');
+
+    const confirmed = await sellerAgent.post(`/api/products/${productId}/confirm-sale`)
+      .set('X-CSRF-Token', sellerCsrf);
+    expect(confirmed.status).toBe(200);
+
+    const buyerInbox = await buyerAgent.get('/api/notifications');
+    expect(buyerInbox.body.notifications[0].type).toBe('sale_confirmed');
+    expect(buyerInbox.body.notifications[0].link).toBe(`/product/${productId}`);
+
+    const sellerId = buyerInbox.body.notifications[0].actor._id;
+    const review = await buyerAgent.post('/api/reviews')
+      .set('X-CSRF-Token', buyerCsrf)
+      .send({ reviewedUser: sellerId, product: productId, rating: 5, comment: 'Great' });
+    expect(review.status).toBe(201);
+
+    sellerInbox = await sellerAgent.get('/api/notifications');
+    expect(sellerInbox.body.unreadCount).toBe(2);
+    expect(sellerInbox.body.notifications[0].type).toBe('review_received');
+  });
+
+  it('marks one and all as read, only for the owner', async () => {
+    const inbox = await sellerAgent.get('/api/notifications');
+    const first = inbox.body.notifications[0];
+
+    const stranger = await buyerAgent.post(`/api/notifications/${first._id}/read`)
+      .set('X-CSRF-Token', buyerCsrf);
+    expect(stranger.status).toBe(404);
+
+    const read = await sellerAgent.post(`/api/notifications/${first._id}/read`)
+      .set('X-CSRF-Token', sellerCsrf);
+    expect(read.status).toBe(200);
+    expect(read.body.notification.read).toBe(true);
+
+    await sellerAgent.post('/api/notifications/read-all').set('X-CSRF-Token', sellerCsrf);
+    const after = await sellerAgent.get('/api/notifications');
+    expect(after.body.unreadCount).toBe(0);
+  });
+});
