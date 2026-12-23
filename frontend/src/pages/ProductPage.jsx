@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import api from '../api/axios';
 import MarketplaceImage from '../components/MarketplaceImage';
+import StarRating from '../components/StarRating';
 import { useAuth } from '../context/AuthContext';
 
 const formatPrice = (price) => `₹${Number(price || 0).toLocaleString('en-IN')}`;
@@ -16,6 +17,9 @@ export default function ProductPage() {
   const [purchaseError, setPurchaseError] = useState('');
   const [hasConversation, setHasConversation] = useState(false);
   const [isRequestingPurchase, setIsRequestingPurchase] = useState(false);
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewState, setReviewState] = useState('');
 
   useEffect(() => {
     let isCurrent = true;
@@ -135,11 +139,65 @@ export default function ProductPage() {
           <div className="detail-facts">
             <div><span>Campus</span><strong>{product.college || seller.college || 'Campus community'}</strong></div>
             <div><span>Meetup area</span><strong>{product.location || 'Agree with seller'}</strong></div>
-            <div><span>Listed by</span><strong>{seller.name || 'Student seller'}</strong></div>
+            <div>
+              <span>Listed by</span>
+              <strong>
+                {seller._id || seller.id ? (
+                  <Link to={`/seller/${seller._id || seller.id}`}>{seller.name || 'Student seller'}</Link>
+                ) : (seller.name || 'Student seller')}
+              </strong>
+            </div>
           </div>
 
           {product.status === 'sold' ? (
-            <p className="sold-notice">This item has been marked as sold.</p>
+            <>
+              <p className="sold-notice">This item has been marked as sold.</p>
+              {user && String(product.purchasedBy || '') === String(user.id || user._id) && (
+                reviewState === 'done' ? (
+                  <p className="sold-notice" role="status">Thanks — your review is live on the seller profile.</p>
+                ) : (
+                  <form
+                    className="review-form"
+                    onSubmit={async (event) => {
+                      event.preventDefault();
+                      if (!reviewRating) {
+                        setReviewState('Pick a star rating first.');
+                        return;
+                      }
+                      setReviewState('sending');
+                      try {
+                        await api.post('/reviews', {
+                          reviewedUser: seller._id || seller.id,
+                          product: product._id,
+                          rating: reviewRating,
+                          comment: reviewComment.trim(),
+                        });
+                        setReviewState('done');
+                      } catch (requestError) {
+                        setReviewState(requestError.response?.data?.message || 'Could not post your review. Please try again.');
+                      }
+                    }}
+                  >
+                    <label htmlFor="review-comment">Rate your purchase from {seller.name || 'this seller'}</label>
+                    <StarRating value={reviewRating} onChange={setReviewRating} label="Your rating" />
+                    <textarea
+                      id="review-comment"
+                      value={reviewComment}
+                      onChange={(event) => setReviewComment(event.target.value)}
+                      placeholder="How was the item and the meetup? (optional)"
+                      rows={3}
+                      maxLength={500}
+                    />
+                    <button className="btn btn-primary wide-btn" type="submit" disabled={reviewState === 'sending'}>
+                      {reviewState === 'sending' ? 'Posting review…' : 'Post review'}
+                    </button>
+                    {reviewState && reviewState !== 'sending' && (
+                      <p className="form-message error-message" role="alert">{reviewState}</p>
+                    )}
+                  </form>
+                )
+              )}
+            </>
           ) : isSeller ? (
             <Link className="btn btn-primary wide-btn" to="/dashboard">Manage your listing</Link>
           ) : user ? (
