@@ -24,6 +24,7 @@ export default function SellPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [isSuggestingPrice, setIsSuggestingPrice] = useState(false);
+  const [isDrafting, setIsDrafting] = useState(false);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -58,6 +59,37 @@ export default function SellPage() {
       setMessage(error.response?.data?.message || 'AI price suggestion failed. Please try again.');
     } finally {
       setIsSuggestingPrice(false);
+    }
+  };
+
+
+  const handleListingDraft = async () => {
+    if (!formData.title.trim() && !formData.description.trim()) {
+      setMessage('Enter an item name first, then AI can write the listing.');
+      return;
+    }
+    setIsDrafting(true);
+    setMessage('');
+    try {
+      const response = await api.post('/ai/listing-draft', {
+        title: formData.title,
+        category: formData.category,
+        condition: formData.condition,
+        keywords: formData.description,
+      });
+      const { title, description, source } = response.data || {};
+      if (!title || !description) {
+        setMessage('AI could not draft this listing. Please write it manually.');
+        return;
+      }
+      setFormData((current) => ({ ...current, title, description }));
+      setMessage(source === 'ai'
+        ? 'AI drafted your title and description. Edit anything before publishing.'
+        : 'Draft ready from your details. Edit anything before publishing.');
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'AI listing draft failed. Please try again.');
+    } finally {
+      setIsDrafting(false);
     }
   };
 
@@ -215,6 +247,18 @@ export default function SellPage() {
                 <option>Average</option>
               </select>
             </label>
+          </div>
+
+          <div className="price-input-row">
+            <span className="field-hint">Stuck on wording? AI can draft the title and description from your item name.</span>
+            <button
+              type="button"
+              className="btn btn-light"
+              onClick={handleListingDraft}
+              disabled={isDrafting}
+            >
+              {isDrafting ? 'Writing…' : 'Write with AI'}
+            </button>
           </div>
 
           <label>

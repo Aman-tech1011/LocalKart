@@ -110,6 +110,47 @@ describe('health', () => {
   });
 });
 
+describe('ai listing draft', () => {
+  it('requires login', async () => {
+    const { agent, csrfToken } = await agentFor();
+    const res = await agent
+      .post('/api/ai/listing-draft')
+      .set('Cookie', `lk_csrf=${csrfToken}`)
+      .set('x-csrf-token', csrfToken)
+      .send({ title: 'Cycle', category: 'Cycles' });
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects an empty item and drafts from seller details without an AI key', async () => {
+    const User = mongoose.model('User');
+    const seller = await User.create({
+      name: 'Draft Seller', email: 'draft-seller@localkart.test',
+      password: 'not-a-real-password', college: 'GLA',
+    });
+    const { default: jwt } = await import('jsonwebtoken');
+    const token = jwt.sign({ id: seller._id, authVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const { agent, csrfToken } = await agentFor();
+    const cookie = `lk_session=${token}; lk_csrf=${csrfToken}`;
+
+    const empty = await agent
+      .post('/api/ai/listing-draft')
+      .set('Cookie', cookie)
+      .set('x-csrf-token', csrfToken)
+      .send({ category: 'Cycles' });
+    expect(empty.status).toBe(400);
+
+    const draft = await agent
+      .post('/api/ai/listing-draft')
+      .set('Cookie', cookie)
+      .set('x-csrf-token', csrfToken)
+      .send({ title: 'Hero Cycle', category: 'Cycles', condition: 'Good' });
+    expect(draft.status).toBe(200);
+    expect(draft.body.title).toContain('Hero Cycle');
+    expect(draft.body.description.length).toBeGreaterThan(20);
+    expect(['ai', 'fallback']).toContain(draft.body.source);
+  });
+});
+
 describe('edit listing', () => {
   let ownerAgent;
   let ownerCsrf;

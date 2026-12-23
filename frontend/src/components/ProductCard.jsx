@@ -23,8 +23,18 @@ export default function ProductCard({ product, variant = 'default' }) {
     });
   };
 
+  // React Bits SpotlightCard pattern: a soft glow follows the cursor.
+  const handleSpotlight = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty('--spot-x', `${event.clientX - rect.left}px`);
+    event.currentTarget.style.setProperty('--spot-y', `${event.clientY - rect.top}px`);
+  };
+
   return (
-    <article className={`product-card${variant === 'rail' ? ' product-card-rail' : ''}`}>
+    <article
+      className={`product-card${variant === 'rail' ? ' product-card-rail' : ''}`}
+      onMouseMove={handleSpotlight}
+    >
       <button
         type="button"
         className={`save-button${isSaved ? ' save-button-active' : ''}`}
