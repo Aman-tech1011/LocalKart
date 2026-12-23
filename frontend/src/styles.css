@@ -3791,3 +3791,27 @@ a {
     display: none;
   }
 }
+
+/* React Bits SpotlightCard pattern (his pick): cursor glow on cards. */
+.product-card {
+  position: relative;
+}
+
+.product-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  background: radial-gradient(
+    320px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(53, 99, 217, 0.14),
+    transparent 65%
+  );
+}
+
+.product-card:hover::after {
+  opacity: 1;
+}
