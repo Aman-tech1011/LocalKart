@@ -110,6 +110,77 @@ describe('health', () => {
   });
 });
 
+describe('edit listing', () => {
+  let ownerAgent;
+  let ownerCsrf;
+  let strangerAgent;
+  let strangerCsrf;
+  let productId;
+  let requestedProductId;
+
+  beforeAll(async () => {
+    const User = mongoose.model('User');
+    const Product = mongoose.model('Product');
+    const owner = await User.create({
+      name: 'Edit Owner', email: 'edit-owner@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const stranger = await User.create({
+      name: 'Edit Stranger', email: 'edit-stranger@localkart.test',
+      password: 'Password@123', college: 'GLA',
+    });
+    const product = await Product.create({
+      title: 'Old Title', description: 'Old description', category: 'Books',
+      price: 300, seller: owner._id, college: 'GLA',
+    });
+    const requested = await Product.create({
+      title: 'Requested Book', description: 'Buyer waiting', category: 'Books',
+      price: 400, seller: owner._id, college: 'GLA',
+      purchaseRequestedBy: stranger._id, purchaseRequestedAt: new Date(),
+    });
+    productId = String(product._id);
+    requestedProductId = String(requested._id);
+
+    const { default: jwt } = await import('jsonwebtoken');
+    const sign = (user) => jwt.sign({ id: user._id, authVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const ownerCtx = await agentFor();
+    ownerAgent = ownerCtx.agent;
+    ownerCsrf = ownerCtx.csrfToken;
+    ownerAgent.set('Cookie', `lk_session=${sign(owner)}; lk_csrf=${ownerCsrf}`);
+    const strangerCtx = await agentFor();
+    strangerAgent = strangerCtx.agent;
+    strangerCsrf = strangerCtx.csrfToken;
+    strangerAgent.set('Cookie', `lk_session=${sign(stranger)}; lk_csrf=${strangerCsrf}`);
+  });
+
+  it('lets the owner edit details and rejects a stranger', async () => {
+    const edited = await ownerAgent.put(`/api/products/${productId}`)
+      .set('X-CSRF-Token', ownerCsrf)
+      .send({ title: 'New Title', price: 250, location: 'Library gate' });
+    expect(edited.status).toBe(200);
+    expect(edited.body.product.title).toBe('New Title');
+    expect(edited.body.product.price).toBe(250);
+
+    const stranger = await strangerAgent.put(`/api/products/${productId}`)
+      .set('X-CSRF-Token', strangerCsrf)
+      .send({ price: 1 });
+    expect(stranger.status).toBe(403);
+  });
+
+  it('blocks detail edits while a purchase request is pending', async () => {
+    const blocked = await ownerAgent.put(`/api/products/${requestedProductId}`)
+      .set('X-CSRF-Token', ownerCsrf)
+      .send({ price: 999 });
+    expect(blocked.status).toBe(409);
+
+    // Re-sending the same values is not an edit and stays allowed.
+    const unchanged = await ownerAgent.put(`/api/products/${requestedProductId}`)
+      .set('X-CSRF-Token', ownerCsrf)
+      .send({ price: 400 });
+    expect(unchanged.status).toBe(200);
+  });
+});
+
 describe('auth', () => {
   it('rejects signup with a weak password', async () => {
     const { agent, csrfToken } = await agentFor();
@@ -962,76 +1033,5 @@ describe('purchase history', () => {
     expect(byId[boughtId].purchaseState).toBe('purchased');
     expect(byId[requestedId].purchaseState).toBe('requested');
     expect(byId[boughtId].seller.name).toBe('History Seller');
-  });
-});
-
-describe('edit listing', () => {
-  let ownerAgent;
-  let ownerCsrf;
-  let strangerAgent;
-  let strangerCsrf;
-  let productId;
-  let requestedProductId;
-
-  beforeAll(async () => {
-    const User = mongoose.model('User');
-    const Product = mongoose.model('Product');
-    const owner = await User.create({
-      name: 'Edit Owner', email: 'edit-owner@localkart.test',
-      password: 'Password@123', college: 'GLA',
-    });
-    const stranger = await User.create({
-      name: 'Edit Stranger', email: 'edit-stranger@localkart.test',
-      password: 'Password@123', college: 'GLA',
-    });
-    const product = await Product.create({
-      title: 'Old Title', description: 'Old description', category: 'Books',
-      price: 300, seller: owner._id, college: 'GLA',
-    });
-    const requested = await Product.create({
-      title: 'Requested Book', description: 'Buyer waiting', category: 'Books',
-      price: 400, seller: owner._id, college: 'GLA',
-      purchaseRequestedBy: stranger._id, purchaseRequestedAt: new Date(),
-    });
-    productId = String(product._id);
-    requestedProductId = String(requested._id);
-
-    const { default: jwt } = await import('jsonwebtoken');
-    const sign = (user) => jwt.sign({ id: user._id, authVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '7d' });
-    const ownerCtx = await agentFor();
-    ownerAgent = ownerCtx.agent;
-    ownerCsrf = ownerCtx.csrfToken;
-    ownerAgent.set('Cookie', `lk_session=${sign(owner)}; lk_csrf=${ownerCsrf}`);
-    const strangerCtx = await agentFor();
-    strangerAgent = strangerCtx.agent;
-    strangerCsrf = strangerCtx.csrfToken;
-    strangerAgent.set('Cookie', `lk_session=${sign(stranger)}; lk_csrf=${strangerCsrf}`);
-  });
-
-  it('lets the owner edit details and rejects a stranger', async () => {
-    const edited = await ownerAgent.put(`/api/products/${productId}`)
-      .set('X-CSRF-Token', ownerCsrf)
-      .send({ title: 'New Title', price: 250, location: 'Library gate' });
-    expect(edited.status).toBe(200);
-    expect(edited.body.product.title).toBe('New Title');
-    expect(edited.body.product.price).toBe(250);
-
-    const stranger = await strangerAgent.put(`/api/products/${productId}`)
-      .set('X-CSRF-Token', strangerCsrf)
-      .send({ price: 1 });
-    expect(stranger.status).toBe(403);
-  });
-
-  it('blocks detail edits while a purchase request is pending', async () => {
-    const blocked = await ownerAgent.put(`/api/products/${requestedProductId}`)
-      .set('X-CSRF-Token', ownerCsrf)
-      .send({ price: 999 });
-    expect(blocked.status).toBe(409);
-
-    // Re-sending the same values is not an edit and stays allowed.
-    const unchanged = await ownerAgent.put(`/api/products/${requestedProductId}`)
-      .set('X-CSRF-Token', ownerCsrf)
-      .send({ price: 400 });
-    expect(unchanged.status).toBe(200);
   });
 });
