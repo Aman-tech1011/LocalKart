@@ -46,6 +46,13 @@ const userSchema = new mongoose.Schema(
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
       default: [],
     },
+    // Listings this user saved for later, in save order (oldest first).
+    // A deleted listing can linger here as a dangling id; reads filter
+    // those out instead of failing.
+    savedProducts: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
+      default: [],
+    },
   },
   {
     timestamps: true,
