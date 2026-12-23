@@ -43,6 +43,7 @@ LocalKart is a **full-stack campus marketplace** where students buy and sell pre
 - **Browse live listings** — search, category and price filters plus sorting (newest, price low→high, price high→low) run on the server, so results cover every listing, not just the pages already loaded
 - **12 categories** — Mobiles, Laptops, Audio, Books, Cycles, and 7 more
 - **Seller profiles & reviews** — every seller has a public profile (`/seller/:userId`) with their active listings, average star rating and buyer reviews; seller names on cards and listing pages link to it. Only the buyer of a completed sale can review that seller, once per purchase. API: `GET /api/users/:id/profile`, `POST /api/reviews`
+- **Saved listings** — signed-in students tap the heart on any listing card to save it for later; saved listings live under Profile → Saved listings (`/saved`), most recently saved first. API: `GET /api/users/me/saved`, `POST /api/users/me/saved/:productId`, `DELETE /api/users/me/saved/:productId` (save/unsave are idempotent; malformed id → 400, missing product → 404, logged out → 401)
 - **Category rails** — the homepage shows a separate horizontal rail for each category
 - **120 demo listings** — 10 in each category, plus 10 demo sellers (seed with `npm run seed:demo`)
 - **Real listings first** — each real listing replaces one demo listing from the same category; categories without real listings keep their demo products
@@ -241,14 +242,13 @@ What Step 8a added is typecheck tooling plus typed API contracts:
   and the live API is caught by the tests, not by the compiler).
 - `frontend/src/vite-env.d.ts` (`vite/client` types).
 
-`npm run typecheck` is advisory for now: it is not wired into the
-build and not yet enforced by CI. The enforcement piece — two
-workflows, `typecheck.yml` (`npm run typecheck`) and `test.yml`
-(backend tests + frontend tests + `vite build`) on push/PR — is
-created via the GitHub web UI on the branch, because the push API
-rejects workflow paths. Until those workflows exist, run
-`npm run typecheck` by hand before opening a PR that touches the
-frontend.
+CI runs on every pull request: `typecheck.yml` (`npm run typecheck`),
+`test.yml` (backend tests + frontend tests + `vite build`), and
+`pr-review.yml`, which posts one auto-updated summary comment per PR
+(files changed, areas touched, review checklist). CodeRabbit
+(`.coderabbit.yaml`) adds a line-by-line AI review on top once its
+GitHub App is installed on the repo — free for public repos, no API
+key needed.
 
 ## 🌍 Production Deployment
 
